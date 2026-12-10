@@ -4,12 +4,19 @@
 <section class="content-section">
 <p class="eyebrow">Manager workspace</p><h1>Approved leave cancellation requests</h1>
 <p>Review employee requests to cancel leave that was previously approved.</p>
+<form method="get" class="filter-form">
+<label>Employee<input name="q" value="{{ search }}" placeholder="Name or email"></label>
+<label>Requested from<input type="date" name="from_date" value="{{ from_date }}"></label>
+<label>Requested to<input type="date" name="to_date" value="{{ to_date }}"></label>
+<label>Sort<select name="sort"><option value="oldest" {% if sort == "oldest" %}selected{% endif %}>Oldest first</option><option value="newest" {% if sort == "newest" %}selected{% endif %}>Newest first</option></select></label>
+<button class="button" type="submit">Apply filters</button><a href="{{ url_for('cancellation_requests.cancellation_approval_queue') }}">Clear</a>
+</form><p>{{ total }} requests · Page {{ page }} of {{ pages }}</p>
 <div class="approval-list">
 {% for item in requests %}
 <article class="approval-card">
 <div class="approval-heading"><div><h2>{{ item.employee_name }}</h2><p>{{ item.leave_type }} · {{ item.start_date }} – {{ item.end_date }} · {{ item.total_days }} working days</p></div><span class="status pending">Awaiting review</span></div>
 <p><strong>Original leave reason:</strong> {{ item.leave_reason }}</p>
-<p><strong>Cancellation reason:</strong> {{ item.cancellation_reason }}</p>
+<p><strong>Cancellation reason:</strong> {{ item.cancellation_reason }}</p><p><small>Submitted {{ item.requested_at }} · {{ item.email }}</small></p>
 <form method="post" action="{{ url_for('cancellation_requests.decide_cancellation_request', cancellation_id=item.cancellation_id) }}">
 <label>Reviewer comment<textarea name="reviewer_comment" rows="2" maxlength="1000" placeholder="Required when rejecting; optional when approving"></textarea></label>
 <div class="decision-actions"><button class="button approve-button" type="submit" name="decision" value="approved">Approve cancellation</button><button class="button reject-button" type="submit" name="decision" value="rejected">Reject cancellation</button></div>
@@ -18,5 +25,10 @@
 {% else %}
 <div class="feature-card"><h2>No cancellation requests</h2><p>There are no approved-leave cancellation requests awaiting your review.</p></div>
 {% endfor %}
-</div></section>
+</div>
+<nav class="pagination" aria-label="Cancellation approval pages">
+{% if page > 1 %}<a href="?page={{ page - 1 }}&q={{ search|urlencode }}&from_date={{ from_date }}&to_date={{ to_date }}&sort={{ sort }}">Previous</a>{% endif %}
+<span>Page {{ page }} of {{ pages }}</span>
+{% if page < pages %}<a href="?page={{ page + 1 }}&q={{ search|urlencode }}&from_date={{ from_date }}&to_date={{ to_date }}&sort={{ sort }}">Next</a>{% endif %}
+</nav></section>
 {% endblock %}
