@@ -1,4 +1,6 @@
-from flask import Blueprint, abort, render_template, session
+import csv
+import io
+from flask import Blueprint, abort, make_response, render_template, session
 from app.auth import login_required
 from app.db import get_db
 
@@ -17,3 +19,26 @@ def request_history(request_id):
     if row is None:
         abort(404)
     return render_template("leaves/history.html",item=row)
+
+
+@history_bp.get("/my-history.csv")
+@login_required
+def export_my_leave_history():
+    rows=get_db().execute(
+        "SELECT lr.id,lt.name AS leave_type,lr.start_date,lr.end_date,lr.total_days,"
+        "lr.status,lr.reason,lr.manager_comment,lr.created_at,lr.reviewed_at,"
+        "reviewer.full_name AS reviewer_name "
+        "FROM leave_requests lr JOIN leave_types lt ON lt.id=lr.leave_type_id "
+        "LEFT JOIN employees reviewer ON reviewer.id=lr.reviewed_by "
+        "WHERE lr.employee_id=? ORDER BY lr.created_at DESC,lr.id DESC",
+        (session["employee_id"],)
+    ).fetchall()
+    output=io.StringIO()
+    writer=csv.writer(output)
+    writer.writerow(["Request ID","Leave type","Start date","End date","Working days","Status","Reason","Reviewer comment","Submitted at","Reviewed at","Reviewed by"])
+    for row in rows:
+        writer.writerow([row["id"],row["leave_type"],row["start_date"],row["end_date"],row["total_days"],row["status"],row["reason"],row["manager_comment"],row["created_at"],row["reviewed_at"],row["reviewer_name"]])
+    response=make_response(output.getvalue())
+    response.headers["Content-Type"]="text/csv; charset=utf-8"
+    response.headers["Content-Disposition"]="attachment; filename=my-leave-history.csv"
+    return response
