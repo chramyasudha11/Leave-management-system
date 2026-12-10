@@ -28,6 +28,7 @@ from app.withdraw import withdraw_bp
 from app.team_calendar import team_calendar_bp
 from app.balances import balances_bp
 from app.balance_overview import balance_overview_bp
+from app.carry_forward import carry_forward_bp
 from app.cancellation_requests import cancellation_requests_bp
 
 
@@ -37,7 +38,7 @@ def create_app(test_config=None):
     if test_config:
         app.config.update(test_config)
     init_db_app(app)
-    for blueprint in (auth_bp, leaves_bp, approvals_bp, dashboard_bp, admin_bp, profile_bp, cancellations_bp, manager_dashboard_bp, notifications_bp, holidays_bp, audit_bp, reports_bp, teams_bp, delegations_bp, calendar_bp, leave_edits_bp, bulk_approvals_bp, leave_policy_status_bp, analytics_bp, blackouts_bp, history_bp, withdraw_bp, team_calendar_bp, balances_bp, balance_overview_bp, cancellation_requests_bp):
+    for blueprint in (auth_bp, leaves_bp, approvals_bp, dashboard_bp, admin_bp, profile_bp, cancellations_bp, manager_dashboard_bp, notifications_bp, holidays_bp, audit_bp, reports_bp, teams_bp, delegations_bp, calendar_bp, leave_edits_bp, bulk_approvals_bp, leave_policy_status_bp, analytics_bp, blackouts_bp, history_bp, withdraw_bp, team_calendar_bp, balances_bp, balance_overview_bp, cancellation_requests_bp, carry_forward_bp):
         app.register_blueprint(blueprint)
 
     @app.cli.command("create-admin")
