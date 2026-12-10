@@ -1,24 +1,40 @@
+import click
 from flask import Flask, redirect, render_template, session, url_for
+from werkzeug.security import generate_password_hash
 from config import Config
-from app.db import init_app as init_db_app
+from app.db import get_db, init_app as init_db_app
 from app.auth import auth_bp
 from app.leaves import leaves_bp
 from app.approvals import approvals_bp
 from app.dashboard import dashboard_bp
+from app.admin import admin_bp
 
 
 def create_app(test_config=None):
     app = Flask(__name__)
     app.config.from_object(Config)
-
     if test_config:
         app.config.update(test_config)
-
     init_db_app(app)
-    app.register_blueprint(auth_bp)
-    app.register_blueprint(leaves_bp)
-    app.register_blueprint(approvals_bp)
-    app.register_blueprint(dashboard_bp)
+    for blueprint in (auth_bp, leaves_bp, approvals_bp, dashboard_bp, admin_bp):
+        app.register_blueprint(blueprint)
+
+    @app.cli.command("create-admin")
+    @click.argument("full_name")
+    @click.argument("email")
+    @click.password_option()
+    def create_admin(full_name, email, password):
+        """Create an administrator account from the command line."""
+        normalized_email = email.strip().lower()
+        if not full_name.strip() or "@" not in normalized_email or len(password) < 8:
+            raise click.ClickException("Provide a name, valid email and password of at least 8 characters.")
+        with app.app_context():
+            db = get_db()
+            if db.execute("SELECT id FROM employees WHERE email=?", (normalized_email,)).fetchone():
+                raise click.ClickException("An account with that email already exists.")
+            db.execute("INSERT INTO employees(full_name,email,password_hash,role) VALUES(?,?,?, 'admin')", (full_name.strip(), normalized_email, generate_password_hash(password)))
+            db.commit()
+        click.echo("Administrator account created.")
 
     @app.get("/")
     def index():
@@ -29,5 +45,4 @@ def create_app(test_config=None):
     @app.get("/health")
     def health():
         return {"status": "ok"}, 200
-
     return app
