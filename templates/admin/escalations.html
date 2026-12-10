@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Overdue approval escalations | Leave Management{% endblock %}
+{% block content %}
+<section class="content-section"><p class="eyebrow">Administrator workspace</p><h1>Overdue approval escalations</h1>
+<p>Requests escalated by managers after remaining pending for at least three days.</p>
+<div class="approval-list">
+{% for item in escalations %}
+<article class="approval-card">
+<div class="approval-heading"><div><h2>{{ item.employee_name }}</h2><p>{{ item.leave_type }} · {{ item.start_date }} – {{ item.end_date }} · {{ item.total_days }} working days</p></div><span class="status pending">Open escalation</span></div>
+<p><strong>Request reason:</strong> {{ item.leave_reason }}</p>
+<p><strong>Escalated by:</strong> {{ item.escalated_by_name or 'Former manager' }} · {{ item.created_at }}</p>
+<form method="post" action="{{ url_for('escalations.resolve_escalation',escalation_id=item.id) }}">
+<label>Administrator response<textarea name="admin_comment" rows="2" maxlength="1000" placeholder="Optional note for the manager"></textarea></label>
+<button class="button" type="submit">Acknowledge and resolve</button>
+</form>
+</article>
+{% else %}
+<div class="feature-card"><h2>No open escalations</h2><p>There are no overdue approval escalations awaiting administrator attention.</p></div>
+{% endfor %}
+</div></section>
+{% endblock %}
