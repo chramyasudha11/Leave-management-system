@@ -10,6 +10,7 @@ from app.dashboard import dashboard_bp
 from app.admin import admin_bp
 from app.profile import profile_bp
 from app.cancellations import cancellations_bp
+from app.manager_dashboard import manager_dashboard_bp
 
 
 def create_app(test_config=None):
@@ -18,7 +19,7 @@ def create_app(test_config=None):
     if test_config:
         app.config.update(test_config)
     init_db_app(app)
-    for blueprint in (auth_bp, leaves_bp, approvals_bp, dashboard_bp, admin_bp, profile_bp, cancellations_bp):
+    for blueprint in (auth_bp, leaves_bp, approvals_bp, dashboard_bp, admin_bp, profile_bp, cancellations_bp, manager_dashboard_bp):
         app.register_blueprint(blueprint)
 
     @app.cli.command("create-admin")
