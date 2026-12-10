@@ -25,6 +25,7 @@ def review_request(request_id):
     if decision not in ("approved", "rejected"):
         abort(400)
     db = get_db()
+    request_owner = db.execute("SELECT employee_id FROM leave_requests WHERE id=? AND status='pending'", (request_id,)).fetchone()
     cursor = db.execute(
         "UPDATE leave_requests SET status=?, manager_comment=?, reviewed_by=?, reviewed_at=CURRENT_TIMESTAMP "
         "WHERE id=? AND status='pending'",
@@ -34,6 +35,9 @@ def review_request(request_id):
         db.rollback()
         flash("This request is no longer pending or does not exist.", "warning")
     else:
+        if request_owner:
+            from app.notifications import add_notification
+            add_notification(db, request_owner["employee_id"], "Leave request " + decision, "Your leave request has been " + decision + ".", "/leaves")
         db.commit()
         flash("Leave request " + decision + ".", "success")
     return redirect(url_for("approvals.approval_queue"))

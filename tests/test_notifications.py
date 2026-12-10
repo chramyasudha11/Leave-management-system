@@ -1,0 +1,22 @@
+from app import create_app
+from app.db import get_db, init_db
+
+
+def test_employee_can_view_and_mark_notification_read(tmp_path):
+    app = create_app({"TESTING": True, "SECRET_KEY": "test", "DATABASE": str(tmp_path / "notice.db")})
+    with app.app_context():
+        init_db()
+        db = get_db()
+        db.execute("INSERT INTO employees(full_name,email,password_hash) VALUES('Employee','notice@example.com','hash')")
+        db.execute("INSERT INTO notifications(employee_id,title,message,target_url) VALUES(1,'Update','Your leave was approved.','/leaves')")
+        db.commit()
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session["employee_id"] = 1
+        session["role"] = "employee"
+    response = client.get("/notifications/")
+    assert response.status_code == 200
+    assert b"Your leave was approved" in response.data
+    client.post("/notifications/1/read")
+    with app.app_context():
+        assert get_db().execute("SELECT is_read FROM notifications WHERE id=1").fetchone()[0] == 1

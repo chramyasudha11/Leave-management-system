@@ -73,6 +73,10 @@ def create_request():
         flash("The request exceeds your available leave balance.", "error")
         return redirect(url_for("leaves.list_requests"))
     db.execute("INSERT INTO leave_requests(employee_id,leave_type_id,start_date,end_date,total_days,reason) VALUES(?,?,?,?,?,?)", (session["employee_id"], leave_type_id, start.isoformat(), end.isoformat(), days, reason))
+    from app.notifications import add_notification
+    managers = db.execute("SELECT id FROM employees WHERE role IN ('manager','admin') AND is_active=1").fetchall()
+    for manager in managers:
+        add_notification(db, manager["id"], "New leave request", session.get("full_name", "An employee") + " submitted a leave request.", "/approvals")
     db.commit()
     flash("Your leave request has been submitted for approval.", "success")
     return redirect(url_for("leaves.list_requests"))
