@@ -1,4 +1,5 @@
 import click
+import os
 from flask import Flask, redirect, render_template, session, url_for
 from werkzeug.security import generate_password_hash
 from config import Config
@@ -39,6 +40,8 @@ from app.workweek import workweek_bp
 def create_app(test_config=None):
     app = Flask(__name__)
     app.config.from_object(Config)
+    app.config.setdefault("LEAVE_UPLOAD_FOLDER", os.path.join(app.instance_path, "leave_uploads"))
+    app.config.setdefault("MAX_CONTENT_LENGTH", 5 * 1024 * 1024)
     if test_config:
         app.config.update(test_config)
     init_db_app(app)
