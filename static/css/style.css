@@ -33,3 +33,15 @@ th { color: #475569; background: #f8fafc; }
 .status { padding: 4px 9px; border-radius: 20px; background: #eef2ff; font-size: .85rem; }
 .status.approved { background: #dcfce7; color: #166534; }
 .status.rejected { background: #fee2e2; color: #991b1b; }
+
+.approval-list { display: grid; gap: 16px; margin-top: 24px; }
+.approval-card { padding: 22px; background: #fff; border: 1px solid #e5eaf2; border-radius: 12px; }
+.approval-heading { display: flex; justify-content: space-between; gap: 16px; align-items: start; }
+.approval-heading h2 { margin: 0; color: #243b63; }
+.approval-heading p { color: #64748b; }
+.approval-card form { display: grid; gap: 12px; }
+.approval-card label { display: grid; gap: 7px; font-weight: 600; }
+.approval-card textarea { width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; }
+.decision-actions { display: flex; gap: 10px; }
+.approve-button { background: #15803d; border: 0; cursor: pointer; }
+.reject-button { background: #b91c1c; border: 0; cursor: pointer; }
