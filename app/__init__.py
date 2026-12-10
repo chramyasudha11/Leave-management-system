@@ -1,4 +1,5 @@
 from flask import Flask, render_template
+from app.db import init_app as init_db_app
 from config import Config
 
 
