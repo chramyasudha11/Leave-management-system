@@ -1,0 +1,103 @@
+from datetime import date
+from flask import Blueprint, flash, redirect, render_template, request, session, url_for
+from app.auth import login_required, role_required
+from app.db import get_db
+
+leaves_bp = Blueprint("leaves", __name__)
+
+
+def business_days(start, end):
+    days = 0
+    current = start
+    while current <= end:
+        if current.weekday() < 5:
+            days += 1
+        current = date.fromordinal(current.toordinal() + 1)
+    return days
+
+
+@leaves_bp.get("/leaves")
+@login_required
+def list_requests():
+    db = get_db()
+    requests = db.execute(
+        "SELECT lr.*, lt.name AS leave_type FROM leave_requests lr "
+        "JOIN leave_types lt ON lt.id = lr.leave_type_id "
+        "WHERE lr.employee_id = ? ORDER BY lr.created_at DESC",
+        (session["employee_id"],),
+    ).fetchall()
+    leave_types = db.execute("SELECT * FROM leave_types WHERE is_active = 1 ORDER BY name").fetchall()
+    balances = db.execute(
+        "SELECT lt.id, lt.name, lt.annual_days, COALESCE(SUM(CASE WHEN lr.status='approved' THEN lr.total_days ELSE 0 END), 0) AS used_days "
+        "FROM leave_types lt LEFT JOIN leave_requests lr ON lr.leave_type_id=lt.id AND lr.employee_id=? "
+        "GROUP BY lt.id ORDER BY lt.name", (session["employee_id"],)
+    ).fetchall()
+    return render_template("leaves/list.html", requests=requests, leave_types=leave_types, balances=balances, current_date=date.today().isoformat())
+
+
+@leaves_bp.post("/leaves/request")
+@login_required
+def create_request():
+    leave_type_id = request.form.get("leave_type_id", type=int)
+    start_raw = request.form.get("start_date", "")
+    end_raw = request.form.get("end_date", "")
+    reason = request.form.get("reason", "").strip()
+    try:
+        start = date.fromisoformat(start_raw)
+        end = date.fromisoformat(end_raw)
+    except ValueError:
+        flash("Choose valid start and end dates.", "error")
+        return redirect(url_for("leaves.list_requests"))
+    if not leave_type_id or end < start or start < date.today() or not reason:
+        flash("Check the leave type, future dates and reason.", "error")
+        return redirect(url_for("leaves.list_requests"))
+    days = business_days(start, end)
+    if days < 1:
+        flash("The selected period must include at least one working day.", "error")
+        return redirect(url_for("leaves.list_requests"))
+    db = get_db()
+    leave_type = db.execute("SELECT * FROM leave_types WHERE id=? AND is_active=1", (leave_type_id,)).fetchone()
+    if leave_type is None:
+        flash("Select an active leave type.", "error")
+        return redirect(url_for("leaves.list_requests"))
+    overlap = db.execute(
+        "SELECT 1 FROM leave_requests WHERE employee_id=? AND status IN ('pending','approved') AND NOT (end_date < ? OR start_date > ?) LIMIT 1",
+        (session["employee_id"], start.isoformat(), end.isoformat()),
+    ).fetchone()
+    if overlap:
+        flash("This request overlaps an existing pending or approved leave.", "error")
+        return redirect(url_for("leaves.list_requests"))
+    used = db.execute("SELECT COALESCE(SUM(total_days),0) FROM leave_requests WHERE employee_id=? AND leave_type_id=? AND status='approved'", (session["employee_id"], leave_type_id)).fetchone()[0]
+    pending = db.execute("SELECT COALESCE(SUM(total_days),0) FROM leave_requests WHERE employee_id=? AND leave_type_id=? AND status='pending'", (session["employee_id"], leave_type_id)).fetchone()[0]
+    if days + used + pending > leave_type["annual_days"]:
+        flash("The request exceeds your available leave balance.", "error")
+        return redirect(url_for("leaves.list_requests"))
+    db.execute("INSERT INTO leave_requests(employee_id,leave_type_id,start_date,end_date,total_days,reason) VALUES(?,?,?,?,?,?)", (session["employee_id"], leave_type_id, start.isoformat(), end.isoformat(), days, reason))
+    db.commit()
+    flash("Your leave request has been submitted for approval.", "success")
+    return redirect(url_for("leaves.list_requests"))
+
+
+@leaves_bp.route("/leave-types", methods=("GET", "POST"))
+@role_required("admin")
+def manage_leave_types():
+    db = get_db()
+    if request.method == "POST":
+        name = request.form.get("name", "").strip()
+        description = request.form.get("description", "").strip()
+        annual_days = request.form.get("annual_days", type=int)
+        if not name or annual_days is None or annual_days < 0:
+            flash("Enter a name and a non-negative annual allowance.", "error")
+        else:
+            try:
+                db.execute("INSERT INTO leave_types(name,annual_days,description) VALUES(?,?,?)", (name, annual_days, description))
+                db.commit()
+                flash("Leave type created.", "success")
+            except Exception as error:
+                db.rollback()
+                if "UNIQUE" in str(error).upper():
+                    flash("That leave type already exists.", "error")
+                else:
+                    raise
+    leave_types = db.execute("SELECT * FROM leave_types ORDER BY name").fetchall()
+    return render_template("leaves/types.html", leave_types=leave_types)

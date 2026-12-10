@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}My leave | Leave Management{% endblock %}
+{% block content %}
+<section class="content-section"><h1>My leave</h1><p>Submit a request and track its approval status.</p>
+<div class="balance-grid">{% for balance in balances %}<article class="feature-card"><strong>{{ balance.name }}</strong><p>{{ balance.annual_days - balance.used_days }} days available</p><small>{{ balance.used_days }} approved of {{ balance.annual_days }} days</small></article>{% else %}<p>No leave policies are available yet.</p>{% endfor %}</div>
+<section class="form-card"><h2>Request leave</h2><form method="post" action="{{ url_for('leaves.create_request') }}">
+<label>Leave type<select name="leave_type_id" required>{% for item in leave_types %}<option value="{{ item.id }}">{{ item.name }} ({{ item.annual_days }} days/year)</option>{% endfor %}</select></label>
+<div class="date-row"><label>Start date<input type="date" name="start_date" min="{{ current_date }}" required></label><label>End date<input type="date" name="end_date" min="{{ today }}" required></label></div>
+<label>Reason<textarea name="reason" rows="3" required maxlength="1000"></textarea></label><button class="button" type="submit" {% if not leave_types %}disabled{% endif %}>Submit request</button>
+</form></section>
+<h2>Request history</h2><div class="table-wrap"><table><thead><tr><th>Type</th><th>Dates</th><th>Days</th><th>Status</th><th>Reason</th></tr></thead><tbody>{% for item in requests %}<tr><td>{{ item.leave_type }}</td><td>{{ item.start_date }} – {{ item.end_date }}</td><td>{{ item.total_days }}</td><td><span class="status {{ item.status }}">{{ item.status|title }}</span></td><td>{{ item.reason }}</td></tr>{% else %}<tr><td colspan="5">No leave requests yet.</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}
