@@ -1,3 +1,26 @@
 {% extends "base.html" %}
 {% block title %}Leave request history | Leave Management{% endblock %}
-{% block content %}<section class="content-section"><h1>Leave request history</h1><article class="feature-card"><h2>{{ item.leave_type }} · Request #{{ item.id }}</h2><p>{{ item.start_date }} – {{ item.end_date }} · {{ item.total_days }} working days</p><p><strong>Status:</strong> {{ item.status|title }}</p><p><strong>Reason:</strong> {{ item.reason }}</p><hr><h3>Submission</h3><p>Submitted: {{ item.created_at }}</p>{% if item.reviewed_at %}<h3>Decision</h3><p>{{ item.status|title }} by {{ item.reviewer_name or 'Unavailable reviewer' }} on {{ item.reviewed_at }}</p>{% if item.manager_comment %}<p><strong>Reviewer comment:</strong> {{ item.manager_comment }}</p>{% endif %}{% else %}<p>This request is waiting for a review decision.</p>{% endif %}<a href="{{ url_for('leaves.list_requests') }}">Back to my leave</a></article></section>{% endblock %}
+{% block content %}
+<section class="content-section"><h1>Leave request history</h1>
+<article class="feature-card">
+<h2>{{ item.leave_type }} · Request #{{ item.id }}</h2>
+<p>{{ item.start_date }} – {{ item.end_date }} · {{ item.total_days }} working days</p>
+<p><strong>Current status:</strong> <span class="status {{ item.status }}">{{ item.status|title }}</span></p>
+<p><strong>Reason:</strong> {{ item.reason }}</p>
+{% if item.reviewed_at %}<p><strong>Latest decision:</strong> {{ item.status|title }} by {{ item.reviewer_name or 'Unavailable reviewer' }} on {{ item.reviewed_at }}</p>{% if item.manager_comment %}<p><strong>Reviewer comment:</strong> {{ item.manager_comment }}</p>{% endif %}{% endif %}
+</article>
+<div class="section-heading"><h2>Activity timeline</h2></div>
+<div class="approval-list">
+{% for event in events %}
+<article class="feature-card">
+<p><strong>{{ event.action|replace('_',' ')|title }}</strong></p>
+<p>{{ event.details or 'No additional details recorded.' }}</p>
+<small>{{ event.created_at }} · {{ event.actor_name or 'System' }}</small>
+</article>
+{% else %}
+<div class="feature-card"><p>No audit events are available for this request.</p></div>
+{% endfor %}
+</div>
+<a href="{{ url_for('leaves.list_requests') }}">Back to my leave</a>
+</section>
+{% endblock %}
