@@ -75,7 +75,9 @@ def create_request():
     if days + used + pending > leave_type["annual_days"]:
         flash("The request exceeds your available leave balance.", "error")
         return redirect(url_for("leaves.list_requests"))
-    db.execute("INSERT INTO leave_requests(employee_id,leave_type_id,start_date,end_date,total_days,reason) VALUES(?,?,?,?,?,?)", (session["employee_id"], leave_type_id, start.isoformat(), end.isoformat(), days, reason))
+    cursor = db.execute("INSERT INTO leave_requests(employee_id,leave_type_id,start_date,end_date,total_days,reason) VALUES(?,?,?,?,?,?)", (session["employee_id"], leave_type_id, start.isoformat(), end.isoformat(), days, reason))
+    from app.audit import record_event
+    record_event(db, session["employee_id"], "leave_request_submitted", "leave_request", cursor.lastrowid, "Submitted for approval")
     from app.notifications import add_notification
     managers = db.execute("SELECT id FROM employees WHERE role IN ('manager','admin') AND is_active=1").fetchall()
     for manager in managers:

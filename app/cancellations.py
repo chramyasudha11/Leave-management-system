@@ -23,6 +23,8 @@ def cancel_leave(request_id):
     else:
         cursor = db.execute("UPDATE leave_requests SET status='cancelled' WHERE id=? AND employee_id=? AND status='pending'", (request_id, session["employee_id"]))
         if cursor.rowcount == 1:
+            from app.audit import record_event
+            record_event(db, session['employee_id'], 'leave_request_cancelled', 'leave_request', request_id, 'Cancelled by employee')
             db.commit()
             flash("Your pending leave request has been cancelled.", "success")
         else:
