@@ -6,11 +6,12 @@ from app.db import get_db
 leaves_bp = Blueprint("leaves", __name__)
 
 
-def business_days(start, end):
+def business_days(start, end, holidays=None):
+    holidays = holidays or set()
     days = 0
     current = start
     while current <= end:
-        if current.weekday() < 5:
+        if current.weekday() < 5 and current not in holidays:
             days += 1
         current = date.fromordinal(current.toordinal() + 1)
     return days
@@ -51,7 +52,9 @@ def create_request():
     if not leave_type_id or end < start or start < date.today() or not reason:
         flash("Check the leave type, future dates and reason.", "error")
         return redirect(url_for("leaves.list_requests"))
-    days = business_days(start, end)
+    holiday_rows = get_db().execute("SELECT holiday_date FROM holidays").fetchall()
+    holidays = {date.fromisoformat(row["holiday_date"]) for row in holiday_rows}
+    days = business_days(start, end, holidays)
     if days < 1:
         flash("The selected period must include at least one working day.", "error")
         return redirect(url_for("leaves.list_requests"))
