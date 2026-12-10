@@ -30,3 +30,20 @@ def manage_balances():
     types=db.execute("SELECT id,name FROM leave_types ORDER BY name").fetchall()
     rows=db.execute("SELECT a.*,e.full_name,lt.name AS leave_type,actor.full_name AS admin_name FROM leave_balance_adjustments a JOIN employees e ON e.id=a.employee_id JOIN leave_types lt ON lt.id=a.leave_type_id LEFT JOIN employees actor ON actor.id=a.created_by ORDER BY a.created_at DESC,a.id DESC LIMIT 250").fetchall()
     return render_template("admin/leave_balances.html",employees=employees,leave_types=types,adjustments=rows,current_year=date.today().year)
+
+@balances_bp.get('/export.csv')
+@role_required('admin')
+def export_adjustments():
+    import csv
+    import io
+    from flask import make_response
+    rows=get_db().execute("SELECT a.id,e.full_name,e.email,lt.name AS leave_type,a.balance_year,a.adjustment_days,a.reason,actor.full_name AS admin_name,a.created_at FROM leave_balance_adjustments a JOIN employees e ON e.id=a.employee_id JOIN leave_types lt ON lt.id=a.leave_type_id LEFT JOIN employees actor ON actor.id=a.created_by ORDER BY a.created_at DESC,a.id DESC").fetchall()
+    output=io.StringIO()
+    writer=csv.writer(output)
+    writer.writerow(['Adjustment ID','Employee','Email','Leave type','Year','Days','Reason','Recorded by','Created at'])
+    for row in rows:
+        writer.writerow([row['id'],row['full_name'],row['email'],row['leave_type'],row['balance_year'],row['adjustment_days'],row['reason'],row['admin_name'] or 'Unknown',row['created_at']])
+    response=make_response(output.getvalue())
+    response.headers['Content-Type']='text/csv; charset=utf-8'
+    response.headers['Content-Disposition']='attachment; filename=leave-balance-adjustments.csv'
+    return response
