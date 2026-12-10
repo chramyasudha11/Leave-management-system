@@ -9,6 +9,26 @@
 <p><strong>Reason:</strong> {{ item.reason }}</p>
 {% if item.reviewed_at %}<p><strong>Latest decision:</strong> {{ item.status|title }} by {{ item.reviewer_name or 'Unavailable reviewer' }} on {{ item.reviewed_at }}</p>{% if item.manager_comment %}<p><strong>Reviewer comment:</strong> {{ item.manager_comment }}</p>{% endif %}{% endif %}
 </article>
+<div class="section-heading"><h2>Work handover</h2></div>
+{% if handover %}
+<article class="feature-card"><p><strong>Backup colleague:</strong> {{ handover.backup_name }} ({{ handover.backup_email }})</p>
+<p><strong>Status:</strong> <span class="status {{ handover.status }}">{{ handover.status|title }}</span></p>
+<p>{{ handover.notes }}</p>
+{% if handover.response_note %}<p><strong>Response:</strong> {{ handover.response_note }}</p>{% endif %}
+{% if handover.responded_at %}<small>Responded {{ handover.responded_at }}</small>{% endif %}
+</article>
+{% else %}<p>No backup colleague has been assigned yet.</p>{% endif %}
+{% if item.employee_id == session.get('employee_id') and item.status in ['pending','approved'] and item.start_date > current_date %}
+<section class="form-card"><h3>{% if handover %}Update handover request{% else %}Arrange a backup colleague{% endif %}</h3>
+{% if backup_candidates %}
+<form method="post" action="{{ url_for('handovers.create_or_update_handover', request_id=item.id) }}">
+<label>Backup colleague<select name="backup_employee_id" required><option value="">Choose a team colleague</option>{% for candidate in backup_candidates %}<option value="{{ candidate.id }}" {% if handover and handover.backup_employee_id == candidate.id %}selected{% endif %}>{{ candidate.full_name }} · {{ candidate.email }}</option>{% endfor %}</select></label>
+<label>Handover notes<textarea name="notes" rows="3" maxlength="1000" minlength="5" required>{% if handover %}{{ handover.notes }}{% endif %}</textarea></label>
+<button class="button" type="submit">Send handover request</button>
+</form>
+{% else %}<p>You need an active teammate assigned to one of your teams before you can request a backup.</p>{% endif %}
+</section>
+{% endif %}
 <div class="section-heading"><h2>Supporting documents</h2></div>
 <div class="approval-list">
 {% for document in attachments %}
