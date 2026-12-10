@@ -118,15 +118,21 @@ def export_notifications():
     if search:
         clauses.append('(title LIKE ? OR message LIKE ?)')
         params.extend(['%'+search+'%','%'+search+'%'])
-    for field,operator in (('start_date','>='),('end_date','<=')):
-        raw=request.args.get(field,'').strip()
-        if raw:
-            try:
-                parsed=date.fromisoformat(raw)
-            except ValueError:
-                continue
-            clauses.append('date(created_at)'+operator+'date(?)')
-            params.append(parsed.isoformat())
+    start_raw=request.args.get('start_date','').strip()
+    end_raw=request.args.get('end_date','').strip()
+    try:
+        start_date=date.fromisoformat(start_raw) if start_raw else None
+        end_date=date.fromisoformat(end_raw) if end_raw else None
+    except ValueError:
+        start_date=end_date=None
+    if start_date and end_date and start_date>end_date:
+        start_date=end_date=None
+    if start_date:
+        clauses.append('date(created_at)>=date(?)')
+        params.append(start_date.isoformat())
+    if end_date:
+        clauses.append('date(created_at)<=date(?)')
+        params.append(end_date.isoformat())
     rows=get_db().execute('SELECT title,message,is_read,created_at,target_url FROM notifications WHERE '+' AND '.join(clauses)+' ORDER BY created_at DESC,id DESC',params).fetchall()
     output=io.StringIO()
     writer=csv.writer(output)
