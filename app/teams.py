@@ -1,4 +1,4 @@
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 from app.auth import role_required
 from app.db import get_db
 
@@ -93,7 +93,7 @@ def update_coverage_policy(team_id):
                 "INSERT INTO team_coverage_policies(team_id,max_concurrent_leave,updated_by,updated_at) "
                 "VALUES(?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(team_id) DO UPDATE SET "
                 "max_concurrent_leave=excluded.max_concurrent_leave,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP",
-                (team_id, limit, __import__("flask").session["employee_id"]),
+                (team_id, limit, session["employee_id"]),
             )
             db.commit()
             flash("Team leave capacity limit saved.", "success")
