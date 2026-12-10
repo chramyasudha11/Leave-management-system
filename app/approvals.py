@@ -68,7 +68,10 @@ def approval_queue():
     page=max(1,min(request.args.get("page",1,type=int),pages))
     rows=db.execute(
         "SELECT lr.*,e.full_name AS employee_name,e.email,lt.name AS leave_type, "
-        "CAST(julianday('now')-julianday(lr.created_at) AS INTEGER) AS waiting_days, ""(SELECT COUNT(*) FROM leave_escalations x WHERE x.leave_request_id=lr.id) AS escalation_count, "
+        "CAST(julianday('now')-julianday(lr.created_at) AS INTEGER) AS waiting_days, "
+        "(SELECT COALESCE(MIN(p.max_concurrent_leave),0) FROM team_coverage_policies p "
+        "JOIN team_members policy_member ON policy_member.team_id=p.team_id "
+        "WHERE policy_member.employee_id=lr.employee_id) AS coverage_limit, ""(SELECT COUNT(*) FROM leave_escalations x WHERE x.leave_request_id=lr.id) AS escalation_count, "
         "(SELECT COUNT(DISTINCT other.employee_id) FROM leave_requests other "
         "JOIN team_members other_member ON other_member.employee_id=other.employee_id "
         "JOIN team_members requester_member ON requester_member.team_id=other_member.team_id "
@@ -98,13 +101,34 @@ def review_request(request_id):
         flash("Add a comment explaining why this request is being rejected.","error")
         return redirect(url_for("approvals.approval_queue"))
     db=get_db()
-    owner=db.execute("SELECT employee_id FROM leave_requests WHERE id=? AND status='pending'",(request_id,)).fetchone()
+    owner=db.execute("SELECT employee_id,start_date,end_date FROM leave_requests WHERE id=? AND status='pending'",(request_id,)).fetchone()
     if owner and not can_review_employee(db,owner["employee_id"]):
         flash("You are not assigned to review this employee's requests.","error")
         return redirect(url_for("approvals.approval_queue"))
     if not owner:
         flash("This request is no longer pending or does not exist.","warning")
         return redirect(url_for("approvals.approval_queue"))
+    if decision == "approved":
+        capacity_conflict = db.execute(
+            "SELECT t.name,p.max_concurrent_leave,COUNT(DISTINCT other.employee_id) AS approved_count "
+            "FROM team_coverage_policies p JOIN teams t ON t.id=p.team_id "
+            "JOIN team_members own ON own.team_id=t.id AND own.employee_id=? "
+            "LEFT JOIN team_members member ON member.team_id=t.id "
+            "LEFT JOIN leave_requests other ON other.employee_id=member.employee_id "
+            "AND other.employee_id<>? AND other.status='approved' "
+            "AND NOT(other.end_date<? OR other.start_date>?) "
+            "GROUP BY t.id HAVING COUNT(DISTINCT other.employee_id)>=p.max_concurrent_leave "
+            "ORDER BY t.name LIMIT 1",
+            (owner["employee_id"], owner["employee_id"], owner["start_date"], owner["end_date"]),
+        ).fetchone()
+        if capacity_conflict:
+            flash(
+                "Approval would exceed the leave capacity for team " + capacity_conflict["name"] +
+                " (" + str(capacity_conflict["approved_count"]) + " already approved; limit " +
+                str(capacity_conflict["max_concurrent_leave"]) + ").",
+                "error",
+            )
+            return redirect(url_for("approvals.approval_queue"))
     cursor=db.execute("UPDATE leave_requests SET status=?,manager_comment=?,reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'",(decision,comment,session["employee_id"],request_id))
     if cursor.rowcount:
         from app.audit import record_event
