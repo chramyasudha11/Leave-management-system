@@ -63,6 +63,10 @@ def create_request():
     if leave_type is None:
         flash("Select an active leave type.", "error")
         return redirect(url_for("leaves.list_requests"))
+    blackout = db.execute("SELECT name FROM leave_blackout_periods WHERE NOT(end_date < ? OR start_date > ?) LIMIT 1", (start.isoformat(), end.isoformat())).fetchone()
+    if blackout:
+        flash("The selected dates overlap a leave blackout period: " + blackout["name"], "error")
+        return redirect(url_for("leaves.list_requests"))
     overlap = db.execute(
         "SELECT 1 FROM leave_requests WHERE employee_id=? AND status IN ('pending','approved') AND NOT (end_date < ? OR start_date > ?) LIMIT 1",
         (session["employee_id"], start.isoformat(), end.isoformat()),
