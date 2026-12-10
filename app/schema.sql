@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS leave_types (
     name TEXT NOT NULL UNIQUE COLLATE NOCASE,
     annual_days INTEGER NOT NULL CHECK (annual_days >= 0),
     description TEXT DEFAULT '',
+    policy_version INTEGER NOT NULL DEFAULT 1 CHECK(policy_version >= 1),
     is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1))
 );
 
@@ -208,3 +209,14 @@ CREATE TABLE IF NOT EXISTS leave_request_attachments (
  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_leave_attachments_request ON leave_request_attachments(leave_request_id,created_at,id);
+
+
+CREATE TABLE IF NOT EXISTS leave_policy_acknowledgements (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+ leave_type_id INTEGER NOT NULL REFERENCES leave_types(id) ON DELETE CASCADE,
+ policy_version INTEGER NOT NULL CHECK(policy_version >= 1),
+ acknowledged_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ UNIQUE(employee_id,leave_type_id,policy_version)
+);
+CREATE INDEX IF NOT EXISTS idx_policy_ack_employee ON leave_policy_acknowledgements(employee_id,leave_type_id,policy_version);
