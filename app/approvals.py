@@ -35,6 +35,8 @@ def review_request(request_id):
         db.rollback()
         flash("This request is no longer pending or does not exist.", "warning")
     else:
+        from app.audit import record_event
+        record_event(db, session["employee_id"], "leave_request_" + decision, "leave_request", request_id, comment)
         if request_owner:
             from app.notifications import add_notification
             add_notification(db, request_owner["employee_id"], "Leave request " + decision, "Your leave request has been " + decision + ".", "/leaves")
