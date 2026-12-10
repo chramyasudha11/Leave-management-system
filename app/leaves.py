@@ -28,10 +28,12 @@ def list_requests():
         (session["employee_id"],),
     ).fetchall()
     leave_types = db.execute("SELECT * FROM leave_types WHERE is_active = 1 ORDER BY name").fetchall()
+    balance_year=date.today().year
     balances = db.execute(
-        "SELECT lt.id, lt.name, lt.annual_days, COALESCE(SUM(CASE WHEN lr.status='approved' THEN lr.total_days ELSE 0 END), 0) AS used_days "
+        "SELECT lt.id,lt.name,lt.annual_days+COALESCE((SELECT SUM(a.adjustment_days) FROM leave_balance_adjustments a WHERE a.employee_id=? AND a.leave_type_id=lt.id AND a.balance_year=?),0) AS annual_days,"
+        "COALESCE(SUM(CASE WHEN lr.status='approved' AND substr(lr.start_date,1,4)=? THEN lr.total_days ELSE 0 END),0) AS used_days "
         "FROM leave_types lt LEFT JOIN leave_requests lr ON lr.leave_type_id=lt.id AND lr.employee_id=? "
-        "GROUP BY lt.id ORDER BY lt.name", (session["employee_id"],)
+        "GROUP BY lt.id ORDER BY lt.name",(session["employee_id"],balance_year,str(balance_year),session["employee_id"])
     ).fetchall()
     return render_template("leaves/list.html", requests=requests, leave_types=leave_types, balances=balances, current_date=date.today().isoformat())
 
@@ -80,9 +82,11 @@ def create_request():
     if overlap:
         flash("This request overlaps an existing pending or approved leave.", "error")
         return redirect(url_for("leaves.list_requests"))
-    used = db.execute("SELECT COALESCE(SUM(total_days),0) FROM leave_requests WHERE employee_id=? AND leave_type_id=? AND status='approved'", (session["employee_id"], leave_type_id)).fetchone()[0]
-    pending = db.execute("SELECT COALESCE(SUM(total_days),0) FROM leave_requests WHERE employee_id=? AND leave_type_id=? AND status='pending'", (session["employee_id"], leave_type_id)).fetchone()[0]
-    if days + used + pending > leave_type["annual_days"]:
+    balance_year=start.year
+    adjustment=db.execute("SELECT COALESCE(SUM(adjustment_days),0) FROM leave_balance_adjustments WHERE employee_id=? AND leave_type_id=? AND balance_year=?",(session["employee_id"],leave_type_id,balance_year)).fetchone()[0]
+    used=db.execute("SELECT COALESCE(SUM(total_days),0) FROM leave_requests WHERE employee_id=? AND leave_type_id=? AND status='approved' AND substr(start_date,1,4)=?",(session["employee_id"],leave_type_id,str(balance_year))).fetchone()[0]
+    pending=db.execute("SELECT COALESCE(SUM(total_days),0) FROM leave_requests WHERE employee_id=? AND leave_type_id=? AND status='pending' AND substr(start_date,1,4)=?",(session["employee_id"],leave_type_id,str(balance_year))).fetchone()[0]
+    if days + used + pending > leave_type["annual_days"] + adjustment:
         flash("The request exceeds your available leave balance.", "error")
         return redirect(url_for("leaves.list_requests"))
     cursor = db.execute("INSERT INTO leave_requests(employee_id,leave_type_id,start_date,end_date,total_days,reason) VALUES(?,?,?,?,?,?)", (session["employee_id"], leave_type_id, start.isoformat(), end.isoformat(), days, reason))
