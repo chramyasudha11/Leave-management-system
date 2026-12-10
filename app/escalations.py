@@ -22,8 +22,8 @@ def escalate_overdue_request(request_id):
     if not can_review_employee(db, item["employee_id"]):
         abort(403)
     policy = db.execute(
-        "SELECT COALESCE(MIN(s.max_wait_days),3) FROM team_approval_sla s "
-        "JOIN team_members tm ON tm.team_id=s.team_id WHERE tm.employee_id=?",
+        "SELECT COALESCE(MIN(COALESCE(s.max_wait_days,3)),3) FROM team_members tm "
+        "LEFT JOIN team_approval_sla s ON s.team_id=tm.team_id WHERE tm.employee_id=?",
         (item["employee_id"],),
     ).fetchone()[0]
     elapsed = db.execute("SELECT julianday('now')-julianday(?)", (item["created_at"],)).fetchone()[0] or 0
