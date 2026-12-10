@@ -2,16 +2,18 @@ from datetime import date, timedelta
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 from app.auth import login_required, role_required
 from app.db import get_db
+from app.workweek import get_working_weekdays
 
 leaves_bp = Blueprint("leaves", __name__)
 
 
-def business_days(start, end, holidays=None):
+def business_days(start, end, holidays=None, working_weekdays=None):
     holidays = holidays or set()
+    working_weekdays = set(range(5)) if working_weekdays is None else working_weekdays
     days = 0
     current = start
     while current <= end:
-        if current.weekday() < 5 and current not in holidays:
+        if current.weekday() in working_weekdays and current not in holidays:
             days += 1
         current = date.fromordinal(current.toordinal() + 1)
     return days
@@ -78,7 +80,7 @@ def create_request():
         return redirect(url_for("leaves.list_requests"))
     holiday_rows = get_db().execute("SELECT holiday_date FROM holidays").fetchall()
     holidays = {date.fromisoformat(row["holiday_date"]) for row in holiday_rows}
-    days = business_days(start, end, holidays)
+    days = business_days(start, end, holidays, get_working_weekdays())
     if days < 1:
         flash("The selected period must include at least one working day.", "error")
         return redirect(url_for("leaves.list_requests"))
