@@ -1,5 +1,5 @@
 from datetime import date
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 from app.auth import role_required
 from app.db import get_db
 
@@ -29,20 +29,15 @@ def manage_rules():
         if not name or len(name) > 100 or not start or not end or end < start or invalid_scope:
             flash("Enter a name, valid date range and active scope selections.", "error")
         else:
-            db.execute(
+            cursor = db.execute(
                 "INSERT INTO leave_blackout_rules(name,start_date,end_date,leave_type_id,team_id,created_by) "
                 "VALUES(?,?,?,?,?,?)",
-                (name, start.isoformat(), end.isoformat(), leave_type_id, team_id,
-                 request.environ.get("leave_admin_id")),
-            )
-            db.execute(
-                "UPDATE leave_blackout_rules SET created_by=? WHERE id=last_insert_rowid()",
-                (__import__("flask").session["employee_id"],),
+                (name, start.isoformat(), end.isoformat(), leave_type_id, team_id, session["employee_id"]),
             )
             from app.audit import record_event
             record_event(
-                db, __import__("flask").session["employee_id"], "targeted_blackout_created",
-                "leave_blackout_rule", db.execute("SELECT last_insert_rowid()").fetchone()[0],
+                db, session["employee_id"], "targeted_blackout_created",
+                "leave_blackout_rule", cursor.lastrowid,
                 name + ": " + start.isoformat() + " to " + end.isoformat(),
             )
             db.commit()
@@ -67,7 +62,7 @@ def delete_rule(rule_id):
     else:
         db.execute("DELETE FROM leave_blackout_rules WHERE id=?", (rule_id,))
         from app.audit import record_event
-        record_event(db, __import__("flask").session["employee_id"], "targeted_blackout_deleted",
+        record_event(db, session["employee_id"], "targeted_blackout_deleted",
                      "leave_blackout_rule", rule_id, row["name"])
         db.commit()
         flash("Targeted blackout rule deleted.", "success")
