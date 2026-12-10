@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}My profile | Leave Management{% endblock %}
+{% block content %}
+<section class="content-section"><h1>My profile</h1>
+<section class="form-card"><h2>Personal details</h2><form method="post">
+<label>Full name<input name="full_name" value="{{ employee.full_name }}" minlength="2" required></label>
+<label>Email address<input type="email" name="email" value="{{ employee.email }}" required></label>
+<button class="button" type="submit">Save profile</button></form></section>
+<section class="form-card"><h2>Change password</h2><form method="post" action="{{ url_for('profile.change_password') }}">
+<label>Current password<input type="password" name="current_password" autocomplete="current-password" required></label>
+<label>New password<input type="password" name="new_password" minlength="8" autocomplete="new-password" required></label>
+<button class="button" type="submit">Update password</button></form></section></section>
+{% endblock %}
