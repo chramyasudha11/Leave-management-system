@@ -9,6 +9,17 @@
 <p><strong>Reason:</strong> {{ item.reason }}</p>
 {% if item.reviewed_at %}<p><strong>Latest decision:</strong> {{ item.status|title }} by {{ item.reviewer_name or 'Unavailable reviewer' }} on {{ item.reviewed_at }}</p>{% if item.manager_comment %}<p><strong>Reviewer comment:</strong> {{ item.manager_comment }}</p>{% endif %}{% endif %}
 </article>
+<div class="section-heading"><h2>Request discussion</h2></div>
+<div class="approval-list">
+{% for comment in comments %}
+<article class="feature-card"><p>{{ comment.body }}</p><small>{{ comment.created_at }} · {{ comment.author_name or 'Former user' }}</small></article>
+{% else %}<p>No comments have been added yet.</p>{% endfor %}
+</div>
+<section class="form-card"><h3>Add a comment</h3>
+<form method="post" action="{{ url_for('leave_comments.add_leave_comment', request_id=item.id) }}">
+<label>Message<textarea name="body" rows="3" maxlength="1000" required placeholder="Share an update or ask a question"></textarea></label>
+<button class="button" type="submit">Post comment</button>
+</form></section>
 <div class="section-heading"><h2>Activity timeline</h2></div>
 <div class="approval-list">
 {% for event in events %}
