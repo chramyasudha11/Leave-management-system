@@ -38,3 +38,6 @@ CREATE INDEX IF NOT EXISTS idx_leave_dates ON leave_requests(start_date, end_dat
 
 CREATE TABLE IF NOT EXISTS notifications (id INTEGER PRIMARY KEY AUTOINCREMENT, employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE, title TEXT NOT NULL, message TEXT NOT NULL, target_url TEXT NOT NULL DEFAULT '', is_read INTEGER NOT NULL DEFAULT 0 CHECK (is_read IN (0,1)), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 CREATE INDEX IF NOT EXISTS idx_notifications_employee ON notifications(employee_id, is_read, created_at);
+
+CREATE TABLE IF NOT EXISTS holidays (id INTEGER PRIMARY KEY AUTOINCREMENT, holiday_date TEXT NOT NULL UNIQUE, name TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS idx_holidays_date ON holidays(holiday_date);
