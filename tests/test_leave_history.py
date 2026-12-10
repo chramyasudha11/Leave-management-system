@@ -48,3 +48,23 @@ def test_leave_history_export_requires_login(tmp_path):
     with app.app_context(): init_db()
     response=app.test_client().get("/leaves/my-history.csv")
     assert response.status_code==302
+
+
+
+def test_leave_list_links_to_request_decision_history(tmp_path):
+    app=create_app({'TESTING':True,'SECRET_KEY':'test','DATABASE':str(tmp_path/'history-link.db')})
+    with app.app_context():
+        init_db()
+        db=get_db()
+        db.execute("INSERT INTO employees(full_name,email,password_hash) VALUES('Worker','worker@example.com','hash')")
+        db.execute("INSERT INTO leave_types(name,annual_days) VALUES('Annual',20)")
+        db.execute("INSERT INTO leave_requests(employee_id,leave_type_id,start_date,end_date,total_days,reason,status) VALUES(1,1,'2099-01-05','2099-01-05',1,'Family','pending')")
+        db.commit()
+    client=app.test_client()
+    with client.session_transaction() as session: session.update(employee_id=1,role='employee')
+    response=client.get('/leaves')
+    assert response.status_code==200
+    assert b'/leaves/1/history' in response.data
+    details=client.get('/leaves/1/history')
+    assert details.status_code==200
+    assert b'Family' in details.data
