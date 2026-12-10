@@ -1,3 +1,4 @@
+from datetime import date
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 from app.auth import login_required
 from app.db import get_db
@@ -14,13 +15,38 @@ def add_notification(db, employee_id, title, message, target_url):
 def inbox():
     db=get_db()
     unread=request.args.get("unread","")=="1"
-    clause=" AND is_read=0" if unread else ""
-    total=db.execute("SELECT COUNT(*) FROM notifications WHERE employee_id=?"+clause,(session["employee_id"],)).fetchone()[0]
+    search=request.args.get("q","").strip()[:100]
+    start_raw=request.args.get("start_date","").strip()
+    end_raw=request.args.get("end_date","").strip()
+    clauses=["employee_id=?"]
+    params=[session["employee_id"]]
+    if unread:
+        clauses.append("is_read=0")
+    if search:
+        clauses.append("(title LIKE ? OR message LIKE ?)")
+        params.extend(["%"+search+"%","%"+search+"%"])
+    try:
+        start_date=date.fromisoformat(start_raw) if start_raw else None
+        end_date=date.fromisoformat(end_raw) if end_raw else None
+    except ValueError:
+        start_date=end_date=None
+        start_raw=end_raw=""
+    if start_date and end_date and start_date>end_date:
+        start_date=end_date=None
+        start_raw=end_raw=""
+    if start_date:
+        clauses.append("date(created_at)>=date(?)")
+        params.append(start_date.isoformat())
+    if end_date:
+        clauses.append("date(created_at)<=date(?)")
+        params.append(end_date.isoformat())
+    where=" WHERE "+" AND ".join(clauses)
+    total=db.execute("SELECT COUNT(*) FROM notifications"+where,params).fetchone()[0]
     per_page=25
     pages=max(1,(total+per_page-1)//per_page)
     page=max(1,min(request.args.get("page",1,type=int),pages))
-    rows=db.execute("SELECT * FROM notifications WHERE employee_id=?"+clause+" ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?",(session["employee_id"],per_page,(page-1)*per_page)).fetchall()
-    return render_template("notifications/inbox.html",notifications=rows,page=page,pages=pages,total=total,unread=unread)
+    rows=db.execute("SELECT * FROM notifications"+where+" ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?",params+[per_page,(page-1)*per_page]).fetchall()
+    return render_template("notifications/inbox.html",notifications=rows,page=page,pages=pages,total=total,unread=unread,search=search,start_date=start_raw,end_date=end_raw)
 
 
 @notifications_bp.post("/read-all")
