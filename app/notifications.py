@@ -16,6 +16,16 @@ def inbox():
     return render_template("notifications/inbox.html", notifications=rows)
 
 
+@notifications_bp.post("/read-all")
+@login_required
+def mark_all_read():
+    db=get_db()
+    db.execute("UPDATE notifications SET is_read=1 WHERE employee_id=? AND is_read=0",(session["employee_id"],))
+    db.commit()
+    flash("All notifications marked as read.","success")
+    return redirect(url_for("notifications.inbox"))
+
+
 @notifications_bp.post("/<int:notification_id>/read")
 @login_required
 def mark_read(notification_id):
