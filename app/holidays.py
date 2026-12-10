@@ -32,8 +32,23 @@ def manage_holidays():
                     flash("A holiday already exists on that date.", "error")
                 else:
                     raise
-    rows = db.execute("SELECT * FROM holidays ORDER BY holiday_date").fetchall()
-    return render_template("holidays/manage.html", holidays=rows)
+    search=request.args.get("q","").strip()[:100]
+    year=request.args.get("year","").strip()
+    clauses=[]
+    params=[]
+    if search:
+        clauses.append("name LIKE ?")
+        params.append("%"+search+"%")
+    if year.isdigit() and len(year)==4:
+        clauses.append("substr(holiday_date,1,4)=?")
+        params.append(year)
+    where=(" WHERE "+" AND ".join(clauses)) if clauses else ""
+    total=db.execute("SELECT COUNT(*) FROM holidays"+where,params).fetchone()[0]
+    per_page=20
+    pages=max(1,(total+per_page-1)//per_page)
+    page=max(1,min(request.args.get("page",1,type=int),pages))
+    rows=db.execute("SELECT * FROM holidays"+where+" ORDER BY holiday_date LIMIT ? OFFSET ?",params+[per_page,(page-1)*per_page]).fetchall()
+    return render_template("holidays/manage.html",holidays=rows,total=total,page=page,pages=pages,search=search,year=year)
 
 
 @holidays_bp.post("/<int:holiday_id>/edit")
@@ -81,7 +96,18 @@ def export_holidays():
     output=io.StringIO()
     writer=csv.writer(output)
     writer.writerow(['Date','Holiday'])
-    rows=get_db().execute('SELECT holiday_date,name FROM holidays ORDER BY holiday_date').fetchall()
+    search=request.args.get("q","").strip()[:100]
+    year=request.args.get("year","").strip()
+    clauses=[]
+    params=[]
+    if search:
+        clauses.append("name LIKE ?")
+        params.append("%"+search+"%")
+    if year.isdigit() and len(year)==4:
+        clauses.append("substr(holiday_date,1,4)=?")
+        params.append(year)
+    where=(" WHERE "+" AND ".join(clauses)) if clauses else ""
+    rows=get_db().execute("SELECT holiday_date,name FROM holidays"+where+" ORDER BY holiday_date",params).fetchall()
     for row in rows:
         writer.writerow([row['holiday_date'],row['name']])
     response=make_response(output.getvalue())
