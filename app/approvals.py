@@ -1,3 +1,4 @@
+from datetime import date
 from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 from app.auth import login_required
 from app.db import get_db
@@ -36,9 +37,17 @@ def approval_queue():
     if leave_type.isdigit():
         clauses.append("lr.leave_type_id=?")
         params.append(int(leave_type))
-    if from_date and to_date and from_date > to_date:
+    try:
+        from_value = date.fromisoformat(from_date) if from_date else None
+        to_value = date.fromisoformat(to_date) if to_date else None
+    except ValueError:
+        from_value = to_value = None
+        from_date = to_date = ""
+        flash("Enter valid dates for the approval date range. The invalid range was cleared.", "warning")
+    if from_value and to_value and from_value > to_value:
+        from_value, to_value = to_value, from_value
+        from_date, to_date = from_value.isoformat(), to_value.isoformat()
         flash("The date range was reversed, so the dates have been reordered.", "warning")
-        from_date, to_date = to_date, from_date
     if from_date:
         clauses.append("lr.start_date>=?")
         params.append(from_date)
