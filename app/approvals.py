@@ -22,6 +22,8 @@ def approval_queue():
     db=get_db()
     search=request.args.get("q","").strip()
     leave_type=request.args.get("leave_type","").strip()
+    from_date=request.args.get("from_date","").strip()
+    to_date=request.args.get("to_date","").strip()
     clauses=["lr.status='pending'"]
     params=[]
     if search:
@@ -30,6 +32,15 @@ def approval_queue():
     if leave_type.isdigit():
         clauses.append("lr.leave_type_id=?")
         params.append(int(leave_type))
+    if from_date:
+        clauses.append("lr.start_date>=?")
+        params.append(from_date)
+    if to_date:
+        clauses.append("lr.start_date<=?")
+        params.append(to_date)
+    if from_date and to_date and from_date > to_date:
+        flash("The start date filter must be on or before the end date.", "error")
+        from_date, to_date = to_date, from_date
     if session.get("role")!="admin":
         active=db.execute("SELECT 1 FROM teams WHERE manager_id=? UNION SELECT 1 FROM approval_delegations WHERE delegate_id=? AND date('now') BETWEEN starts_on AND ends_on LIMIT 1",(session["employee_id"],session["employee_id"])).fetchone()
         if not active:
