@@ -48,7 +48,18 @@ def export_adjustments():
     import csv
     import io
     from flask import make_response
-    rows=get_db().execute("SELECT a.id,e.full_name,e.email,lt.name AS leave_type,a.balance_year,a.adjustment_days,a.reason,actor.full_name AS admin_name,a.created_at FROM leave_balance_adjustments a JOIN employees e ON e.id=a.employee_id JOIN leave_types lt ON lt.id=a.leave_type_id LEFT JOIN employees actor ON actor.id=a.created_by ORDER BY a.created_at DESC,a.id DESC").fetchall()
+    employee_filter=request.args.get('employee','').strip()[:100]
+    year_filter=request.args.get('year','').strip()
+    clauses=[]
+    params=[]
+    if employee_filter:
+        clauses.append('(e.full_name LIKE ? OR e.email LIKE ?)')
+        params.extend(['%'+employee_filter+'%','%'+employee_filter+'%'])
+    if year_filter.isdigit() and len(year_filter)==4:
+        clauses.append('a.balance_year=?')
+        params.append(int(year_filter))
+    where=(' WHERE '+' AND '.join(clauses)) if clauses else ''
+    rows=get_db().execute("SELECT a.id,e.full_name,e.email,lt.name AS leave_type,a.balance_year,a.adjustment_days,a.reason,actor.full_name AS admin_name,a.created_at FROM leave_balance_adjustments a JOIN employees e ON e.id=a.employee_id JOIN leave_types lt ON lt.id=a.leave_type_id LEFT JOIN employees actor ON actor.id=a.created_by"+where+" ORDER BY a.created_at DESC,a.id DESC",params).fetchall()
     output=io.StringIO()
     writer=csv.writer(output)
     writer.writerow(['Adjustment ID','Employee','Email','Leave type','Year','Days','Reason','Recorded by','Created at'])
