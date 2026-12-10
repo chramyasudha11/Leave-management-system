@@ -8,7 +8,7 @@
 <article class="metric-card"><span>Approved</span><strong>{{ counts.approved or 0 }}</strong></article>
 <article class="metric-card"><span>Over 3 days waiting</span><strong>{{ counts.overdue or 0 }}</strong></article>
 </div>
-<div class="section-heading"><h2>Approval workload</h2><a href="{{ url_for('approvals.approval_queue') }}">Open approval queue</a></div>
+<div class="section-heading"><h2>Approval workload</h2><a href="{{ url_for('approvals.approval_queue') }}">Open approval queue</a> · <a href="{{ url_for('cancellation_requests.cancellation_approval_queue') }}">Review cancellation requests</a></div>
 <p>Oldest pending requests appear first. Requests waiting more than three days are highlighted for follow-up.</p>
 <div class="table-wrap"><table><thead><tr><th>Employee</th><th>Leave type</th><th>Dates</th><th>Days</th><th>Waiting</th><th>Reason</th></tr></thead><tbody>
 {% for item in pending %}<tr><td>{{ item.employee_name }}</td><td>{{ item.leave_type }}</td><td>{{ item.start_date }} – {{ item.end_date }}</td><td>{{ item.total_days }}</td><td>{% if item.waiting_days > 3 %}<span class="status rejected">{{ item.waiting_days }} days</span>{% else %}{{ item.waiting_days }} days{% endif %}</td><td>{{ item.reason }}</td></tr>{% else %}<tr><td colspan="6">No pending requests.</td></tr>{% endfor %}
