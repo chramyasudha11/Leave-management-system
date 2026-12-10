@@ -48,6 +48,13 @@ def create_app(test_config=None):
             db.commit()
         click.echo("Administrator account created.")
 
+    @app.context_processor
+    def inject_notification_count():
+        if session.get("employee_id"):
+            count = get_db().execute("SELECT COUNT(*) FROM notifications WHERE employee_id=? AND is_read=0", (session["employee_id"],)).fetchone()[0]
+            return {"unread_notification_count": count}
+        return {"unread_notification_count": 0}
+
     @app.get("/")
     def index():
         if session.get("employee_id"):
