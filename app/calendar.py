@@ -22,4 +22,5 @@ def my_calendar():
         "WHERE lr.employee_id=? AND lr.status IN ('pending','approved') AND lr.start_date<=? AND lr.end_date>=? ORDER BY lr.start_date",
         (session["employee_id"],last.isoformat(),first.isoformat())
     ).fetchall()
-    return render_template("calendar/mine.html",year=year,month=month,month_name=calendar.month_name[month],requests=rows,previous_year=year if month>1 else year-1,previous_month=month-1 if month>1 else 12,next_year=year if month<12 else year+1,next_month=month+1 if month<12 else 1)
+    holidays=get_db().execute("SELECT holiday_date,name FROM holidays WHERE holiday_date BETWEEN ? AND ? ORDER BY holiday_date",(first.isoformat(),last.isoformat())).fetchall()
+    return render_template("calendar/mine.html",year=year,month=month,month_name=calendar.month_name[month],requests=rows,holidays=holidays,previous_year=year if month>1 else year-1,previous_month=month-1 if month>1 else 12,next_year=year if month<12 else year+1,next_month=month+1 if month<12 else 1)
