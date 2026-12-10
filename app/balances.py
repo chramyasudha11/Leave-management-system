@@ -1,0 +1,32 @@
+from datetime import date
+from flask import Blueprint, flash, redirect, render_template, request, session, url_for
+from app.auth import role_required
+from app.db import get_db
+
+balances_bp=Blueprint("balances",__name__,url_prefix="/admin/leave-balances")
+
+
+@balances_bp.route("/",methods=("GET","POST"))
+@role_required("admin")
+def manage_balances():
+    db=get_db()
+    if request.method=="POST":
+        employee_id=request.form.get("employee_id",type=int)
+        leave_type_id=request.form.get("leave_type_id",type=int)
+        year=request.form.get("balance_year",type=int)
+        days=request.form.get("adjustment_days",type=int)
+        reason=request.form.get("reason","").strip()
+        employee=db.execute("SELECT id FROM employees WHERE id=? AND is_active=1",(employee_id,)).fetchone()
+        policy=db.execute("SELECT id FROM leave_types WHERE id=?",(leave_type_id,)).fetchone()
+        if not employee or not policy or not year or year<2000 or year>2100 or not days or not reason:
+            flash("Choose an active employee, leave type, valid year, non-zero adjustment and reason.","error")
+        else:
+            db.execute("INSERT INTO leave_balance_adjustments(employee_id,leave_type_id,balance_year,adjustment_days,reason,created_by) VALUES(?,?,?,?,?,?)",(employee_id,leave_type_id,year,days,reason,session["employee_id"]))
+            from app.audit import record_event
+            record_event(db,session["employee_id"],"leave_balance_adjusted","employee_leave_balance",employee_id,str(days)+" days: "+reason)
+            db.commit()
+            flash("Leave balance adjustment recorded.","success")
+    employees=db.execute("SELECT id,full_name,email FROM employees WHERE is_active=1 ORDER BY full_name").fetchall()
+    types=db.execute("SELECT id,name FROM leave_types ORDER BY name").fetchall()
+    rows=db.execute("SELECT a.*,e.full_name,lt.name AS leave_type,actor.full_name AS admin_name FROM leave_balance_adjustments a JOIN employees e ON e.id=a.employee_id JOIN leave_types lt ON lt.id=a.leave_type_id LEFT JOIN employees actor ON actor.id=a.created_by ORDER BY a.created_at DESC,a.id DESC LIMIT 200").fetchall()
+    return render_template("admin/leave_balances.html",employees=employees,leave_types=types,adjustments=rows,current_year=date.today().year)
