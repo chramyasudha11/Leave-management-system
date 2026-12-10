@@ -18,3 +18,33 @@ def test_admin_adjustment_updates_employee_balance_and_request_limit(tmp_path):
     with app.app_context():
         row=get_db().execute("SELECT adjustment_days,reason FROM leave_balance_adjustments WHERE employee_id=2").fetchone()
         assert row["adjustment_days"]==3 and row["reason"]=="Service award"
+
+
+def test_admin_can_export_balance_adjustments(tmp_path):
+    app=create_app({'TESTING':True,'SECRET_KEY':'test','DATABASE':str(tmp_path/'balance-export.db')})
+    with app.app_context():
+        init_db()
+        db=get_db()
+        db.execute("INSERT INTO employees(full_name,email,password_hash,role) VALUES('Admin','a@example.com','hash','admin')")
+        db.execute("INSERT INTO employees(full_name,email,password_hash) VALUES('Worker','w@example.com','hash')")
+        db.execute("INSERT INTO leave_types(name,annual_days) VALUES('Annual',20)")
+        db.execute("INSERT INTO leave_balance_adjustments(employee_id,leave_type_id,balance_year,adjustment_days,reason,created_by) VALUES(2,1,2026,2,'Award',1)")
+        db.commit()
+    client=app.test_client()
+    with client.session_transaction() as session: session.update(employee_id=1,role='admin')
+    response=client.get('/admin/leave-balances/export.csv')
+    assert response.status_code==200
+    assert b'Worker' in response.data and b'Award' in response.data
+    assert response.headers['Content-Type'].startswith('text/csv')
+
+
+def test_employee_cannot_export_balance_adjustments(tmp_path):
+    app=create_app({'TESTING':True,'SECRET_KEY':'test','DATABASE':str(tmp_path/'balance-export-denied.db')})
+    with app.app_context():
+        init_db()
+        db=get_db()
+        db.execute("INSERT INTO employees(full_name,email,password_hash) VALUES('Worker','w@example.com','hash')")
+        db.commit()
+    client=app.test_client()
+    with client.session_transaction() as session: session.update(employee_id=1,role='employee')
+    assert client.get('/admin/leave-balances/export.csv').status_code==403
