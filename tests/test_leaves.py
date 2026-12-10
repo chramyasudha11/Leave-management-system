@@ -75,13 +75,14 @@ def test_employee_leave_history_is_paginated(tmp_path):
 
 def test_leave_balance_display_reserves_pending_requests(tmp_path):
     app=create_app({"TESTING":True,"SECRET_KEY":"test","DATABASE":str(tmp_path/"pending-balance.db")})
+    year=date.today().year
     with app.app_context():
         init_db()
         db=get_db()
         db.execute("INSERT INTO employees(full_name,email,password_hash) VALUES('Worker','w@example.com','hash')")
         db.execute("INSERT INTO leave_types(name,annual_days) VALUES('Annual',20)")
-        db.execute("INSERT INTO leave_requests(employee_id,leave_type_id,start_date,end_date,total_days,reason,status) VALUES(1,1,'2099-01-05','2099-01-06',2,'Approved trip','approved')")
-        db.execute("INSERT INTO leave_requests(employee_id,leave_type_id,start_date,end_date,total_days,reason,status) VALUES(1,1,'2099-02-05','2099-02-07',3,'Pending trip','pending')")
+        db.execute("INSERT INTO leave_requests(employee_id,leave_type_id,start_date,end_date,total_days,reason,status) VALUES(1,1,?,?,2,'Approved trip','approved')",(f"{year}-01-05",f"{year}-01-06"))
+        db.execute("INSERT INTO leave_requests(employee_id,leave_type_id,start_date,end_date,total_days,reason,status) VALUES(1,1,?,?,3,'Pending trip','pending')",(f"{year}-02-05",f"{year}-02-07"))
         db.commit()
     client=app.test_client()
     with client.session_transaction() as s: s.update(employee_id=1,role="employee")
