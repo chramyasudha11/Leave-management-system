@@ -220,3 +220,19 @@ CREATE TABLE IF NOT EXISTS leave_policy_acknowledgements (
  UNIQUE(employee_id,leave_type_id,policy_version)
 );
 CREATE INDEX IF NOT EXISTS idx_policy_ack_employee ON leave_policy_acknowledgements(employee_id,leave_type_id,policy_version);
+
+
+CREATE TABLE IF NOT EXISTS leave_request_handovers (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ leave_request_id INTEGER NOT NULL UNIQUE REFERENCES leave_requests(id) ON DELETE CASCADE,
+ employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+ backup_employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+ notes TEXT NOT NULL CHECK(length(trim(notes)) BETWEEN 5 AND 1000),
+ status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','accepted','declined')),
+ response_note TEXT NOT NULL DEFAULT '',
+ responded_at TEXT,
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ CHECK(employee_id <> backup_employee_id)
+);
+CREATE INDEX IF NOT EXISTS idx_leave_handovers_backup ON leave_request_handovers(backup_employee_id,status,created_at);
