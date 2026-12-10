@@ -9,5 +9,7 @@
 <section class="form-card"><h2>Change password</h2><form method="post" action="{{ url_for('profile.change_password') }}">
 <label>Current password<input type="password" name="current_password" autocomplete="current-password" required></label>
 <label>New password<input type="password" name="new_password" minlength="8" autocomplete="new-password" required></label>
+<label>Confirm new password<input type="password" name="confirm_password" minlength="8" autocomplete="new-password" required></label>
+<p class="form-hint">Use at least 8 characters, including uppercase, lowercase and a number.</p>
 <button class="button" type="submit">Update password</button></form></section></section>
 {% endblock %}
