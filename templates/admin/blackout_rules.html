@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Targeted leave blackout rules | Leave Management{% endblock %}
+{% block content %}
+<section class="content-section"><p class="eyebrow">Administration</p><h1>Targeted blackout rules</h1>
+<p>Block leave during selected periods for a specific leave type, team, or both. Leave requests must match every selected scope.</p>
+<section class="form-card"><h2>Create blackout rule</h2>
+<form method="post">
+<label>Rule name<input name="name" maxlength="100" required></label>
+<div class="date-row"><label>Start date<input type="date" name="start_date" required></label><label>End date<input type="date" name="end_date" required></label></div>
+<label>Leave type<select name="leave_type_id"><option value="">All leave types</option>{% for item in leave_types %}<option value="{{ item.id }}">{{ item.name }}</option>{% endfor %}</select></label>
+<label>Team<select name="team_id"><option value="">All teams</option>{% for item in teams %}<option value="{{ item.id }}">{{ item.name }}</option>{% endfor %}</select></label>
+<button class="button" type="submit">Create rule</button>
+</form></section>
+<div class="table-wrap"><table><thead><tr><th>Rule</th><th>Dates</th><th>Leave type</th><th>Team</th><th>Action</th></tr></thead><tbody>
+{% for item in rules %}<tr><td>{{ item.name }}</td><td>{{ item.start_date }} – {{ item.end_date }}</td><td>{{ item.leave_type or 'All types' }}</td><td>{{ item.team_name or 'All teams' }}</td><td><form method="post" action="{{ url_for('targeted_blackouts.delete_rule',rule_id=item.id) }}"><button class="text-button" type="submit">Delete</button></form></td></tr>{% else %}<tr><td colspan="5">No targeted blackout rules configured.</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endblock %}
