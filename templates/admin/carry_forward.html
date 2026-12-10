@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Annual leave carry-forward | Leave Management{% endblock %}
+{% block content %}
+<section class="content-section">
+<p class="eyebrow">Administration</p><h1>Annual leave carry-forward</h1>
+<p>Transfer eligible unused leave into the following year's balance. Pending requests are reserved and are not carried forward. Each source year can be processed only once.</p>
+{% if existing %}
+<div class="feature-card"><h2>Carry-forward already completed</h2><p>{{ source_year }} to {{ target_year }} · Cap: {{ existing.carry_forward_cap }} days per employee and leave type.</p><p>Completed at {{ existing.created_at }}. This year cannot be processed again.</p></div>
+{% else %}
+<form method="get" class="filter-form">
+<label>Source year<input type="number" name="source_year" min="2000" max="2099" value="{{ source_year }}" required></label>
+<label>Maximum days per leave type<input type="number" name="cap" min="0" max="365" value="{{ cap }}" required></label>
+<button class="button" type="submit">Preview carry-forward</button>
+</form>
+<div class="metric-grid">
+<article class="metric-card"><span>Eligible balances</span><strong>{{ rows|length }}</strong></article>
+<article class="metric-card"><span>Employees</span><strong>{{ employee_count }}</strong></article>
+<article class="metric-card"><span>Total days to transfer</span><strong>{{ total_days }}</strong></article>
+</div>
+<div class="table-wrap"><table><thead><tr><th>Employee</th><th>Leave type</th><th>Entitlement</th><th>Approved</th><th>Pending</th><th>Available</th><th>Transfer</th></tr></thead><tbody>
+{% for item in rows %}<tr><td>{{ item.full_name }}<small>{{ item.email }}</small></td><td>{{ item.leave_type }}</td><td>{{ item.entitlement }}</td><td>{{ item.used_days }}</td><td>{{ item.pending_days }}</td><td>{{ item.available }}</td><td><strong>{{ item.carry_forward }}</strong></td></tr>{% else %}<tr><td colspan="7">No eligible balances for this year and cap.</td></tr>{% endfor %}
+</tbody></table></div>
+{% if rows %}
+<form method="post" onsubmit="return confirm('Transfer the displayed balances to {{ target_year }}? This action can only be performed once for this source year.');">
+<input type="hidden" name="source_year" value="{{ source_year }}"><input type="hidden" name="cap" value="{{ cap }}">
+<button class="button" type="submit">Run carry-forward to {{ target_year }}</button>
+</form>
+{% endif %}
+{% endif %}
+</section>
+{% endblock %}
