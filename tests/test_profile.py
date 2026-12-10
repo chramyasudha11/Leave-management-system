@@ -1,0 +1,32 @@
+from app import create_app
+from app.db import get_db, init_db
+from werkzeug.security import check_password_hash, generate_password_hash
+
+
+def profile_client(tmp_path):
+    app = create_app({"TESTING": True, "SECRET_KEY": "test", "DATABASE": str(tmp_path / "profile.db")})
+    with app.app_context():
+        init_db()
+        get_db().execute("INSERT INTO employees(full_name,email,password_hash) VALUES(?,?,?)", ("Profile User", "profile@example.com", generate_password_hash("oldpassword")))
+        get_db().commit()
+    client = app.test_client()
+    client.post("/login", data={"email": "profile@example.com", "password": "oldpassword"})
+    return app, client
+
+
+def test_employee_can_update_profile_name_and_email(tmp_path):
+    app, client = profile_client(tmp_path)
+    response = client.post("/profile/", data={"full_name": "Updated User", "email": "updated@example.com"}, follow_redirects=True)
+    assert response.status_code == 200
+    with app.app_context():
+        row = get_db().execute("SELECT full_name,email FROM employees").fetchone()
+        assert row["full_name"] == "Updated User"
+        assert row["email"] == "updated@example.com"
+
+
+def test_employee_can_change_password_with_current_password(tmp_path):
+    app, client = profile_client(tmp_path)
+    client.post("/profile/password", data={"current_password": "oldpassword", "new_password": "newpassword123"})
+    with app.app_context():
+        hashed = get_db().execute("SELECT password_hash FROM employees").fetchone()[0]
+        assert check_password_hash(hashed, "newpassword123")
