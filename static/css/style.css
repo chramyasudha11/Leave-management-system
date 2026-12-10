@@ -1,0 +1,16 @@
+:root { font-family: Inter, Arial, sans-serif; color: #1f2937; background: #f5f7fb; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
+.site-header { padding: 20px max(6vw, 24px); background: #fff; border-bottom: 1px solid #e5e7eb; }
+.brand { color: #243b63; font-weight: 700; text-decoration: none; font-size: 1.1rem; }
+.page-content { width: min(1080px, 88%); margin: 0 auto; flex: 1; }
+.hero { padding: 76px 0 54px; max-width: 720px; }
+.eyebrow { color: #2563eb; text-transform: uppercase; letter-spacing: .12em; font-size: .78rem; font-weight: 700; }
+h1 { font-size: clamp(2.2rem, 6vw, 4rem); line-height: 1.08; margin: 14px 0; color: #172554; }
+.hero p { color: #64748b; font-size: 1.1rem; line-height: 1.7; }
+.button { display: inline-block; margin-top: 14px; padding: 12px 18px; border-radius: 8px; background: #2563eb; color: #fff; text-decoration: none; }
+.feature-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; padding-bottom: 56px; }
+.feature-card { background: #fff; border: 1px solid #e5eaf2; border-radius: 12px; padding: 22px; }
+.feature-card h2 { margin-top: 0; color: #243b63; }
+.feature-card p { color: #64748b; line-height: 1.6; }
+.site-footer { text-align: center; padding: 22px; color: #94a3b8; font-size: .9rem; }
