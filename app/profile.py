@@ -19,7 +19,11 @@ def edit_profile():
             flash("Enter a valid name and email address.", "error")
         else:
             try:
+                previous = db.execute("SELECT full_name,email FROM employees WHERE id=?", (session["employee_id"],)).fetchone()
                 db.execute("UPDATE employees SET full_name=?, email=? WHERE id=?", (name, email, session["employee_id"]))
+                if previous and (previous["full_name"] != name or previous["email"].lower() != email):
+                    from app.audit import record_event
+                    record_event(db, session["employee_id"], "profile_updated", "employee", session["employee_id"], "Updated personal profile details")
                 db.commit()
                 session["full_name"] = name
                 flash("Your profile has been updated.", "success")
@@ -52,6 +56,8 @@ def change_password():
         flash("Choose a password different from your current password.", "error")
     else:
         db.execute("UPDATE employees SET password_hash=? WHERE id=?", (generate_password_hash(new_password), session["employee_id"]))
+        from app.audit import record_event
+        record_event(db, session["employee_id"], "password_changed", "employee", session["employee_id"], "Password changed by account owner")
         db.commit()
         flash("Your password has been changed.", "success")
     return redirect(url_for("profile.edit_profile"))
