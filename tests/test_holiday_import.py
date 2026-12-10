@@ -11,7 +11,8 @@ def test_admin_can_import_holidays_from_csv(tmp_path):
         get_db().commit()
     client=app.test_client()
     with client.session_transaction() as s: s.update(employee_id=1,role='admin')
-    response=client.post('/holidays/import.csv',data={'holiday_file':(BytesIO(b'holiday_date,name\\n2099-01-01,New Year\\n2099-12-25,Christmas\\n'),'holidays.csv')},content_type='multipart/form-data',follow_redirects=True)
+    content=b'holiday_date,name\n2099-01-01,New Year\n2099-12-25,Christmas\n'
+    response=client.post('/holidays/import.csv',data={'holiday_file':(BytesIO(content),'holidays.csv')},content_type='multipart/form-data',follow_redirects=True)
     assert response.status_code==200
     with app.app_context():
         assert get_db().execute('SELECT COUNT(*) FROM holidays').fetchone()[0]==2
@@ -25,7 +26,7 @@ def test_invalid_holiday_csv_is_not_partially_imported(tmp_path):
         get_db().commit()
     client=app.test_client()
     with client.session_transaction() as s: s.update(employee_id=1,role='admin')
-    data=b'holiday_date,name\\n2099-01-01,New Year\\nnot-a-date,Invalid\\n'
+    data=b'holiday_date,name\n2099-01-01,New Year\nnot-a-date,Invalid\n'
     client.post('/holidays/import.csv',data={'holiday_file':(BytesIO(data),'holidays.csv')},content_type='multipart/form-data')
     with app.app_context():
         assert get_db().execute('SELECT COUNT(*) FROM holidays').fetchone()[0]==0
