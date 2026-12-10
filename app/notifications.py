@@ -63,9 +63,12 @@ def mark_all_read():
 @login_required
 def mark_read(notification_id):
     db = get_db()
-    db.execute("UPDATE notifications SET is_read=1 WHERE id=? AND employee_id=?", (notification_id, session["employee_id"]))
+    cursor = db.execute("UPDATE notifications SET is_read=1 WHERE id=? AND employee_id=? AND is_read=0", (notification_id, session["employee_id"]))
     db.commit()
-    flash("Notification marked as read.", "success")
+    if cursor.rowcount:
+        flash("Notification marked as read.", "success")
+    else:
+        flash("Notification was not found or is already read.", "warning")
     return redirect(url_for("notifications.inbox"))
 
 
@@ -92,14 +95,14 @@ def delete_notification(notification_id):
 def mark_unread(notification_id):
     db=get_db()
     cursor=db.execute(
-        "UPDATE notifications SET is_read=0 WHERE id=? AND employee_id=?",
+        "UPDATE notifications SET is_read=0 WHERE id=? AND employee_id=? AND is_read=1",
         (notification_id,session["employee_id"])
     )
     db.commit()
     if cursor.rowcount:
         flash("Notification marked as unread.","success")
     else:
-        flash("Notification was not found.","warning")
+        flash("Notification was not found or is already unread.","warning")
     return redirect(url_for("notifications.inbox"))
 
 
