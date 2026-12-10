@@ -137,3 +137,22 @@ def export_notifications():
     response.headers['Content-Type']='text/csv; charset=utf-8'
     response.headers['Content-Disposition']='attachment; filename=my-notifications.csv'
     return response
+
+
+@notifications_bp.post("/delete-selected")
+@login_required
+def delete_selected_notifications():
+    raw_ids=request.form.getlist("notification_ids")
+    ids=sorted({int(value) for value in raw_ids if value.isdigit() and int(value)>0})
+    if not ids:
+        flash("Select at least one notification to delete.","warning")
+        return redirect(url_for("notifications.inbox"))
+    placeholders=",".join("?" for _ in ids)
+    db=get_db()
+    cursor=db.execute(
+        "DELETE FROM notifications WHERE employee_id=? AND id IN ("+placeholders+")",
+        [session["employee_id"]]+ids
+    )
+    db.commit()
+    flash(str(cursor.rowcount)+" notification(s) deleted.","success")
+    return redirect(url_for("notifications.inbox"))
