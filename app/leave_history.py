@@ -1,5 +1,6 @@
 import csv
 import io
+from datetime import date
 from flask import Blueprint, abort, make_response, render_template, session
 from app.auth import login_required
 from app.db import get_db
@@ -52,7 +53,7 @@ def request_history(request_id):
         "ORDER BY a.created_at ASC,a.id ASC",
         (request_id,)
     ).fetchall()
-    return render_template("leaves/history.html",item=row,events=events,comments=comments,attachments=attachments,handover=handover,backup_candidates=backup_candidates)
+    return render_template("leaves/history.html",item=row,events=events,comments=comments,attachments=attachments,handover=handover,backup_candidates=backup_candidates,current_date=date.today().isoformat())
 
 
 @history_bp.get("/my-history.csv")
