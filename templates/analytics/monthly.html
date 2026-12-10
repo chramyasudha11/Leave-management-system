@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% block title %}Monthly analytics | Leave Management{% endblock %}
+{% block content %}<section class="content-section"><h1>Monthly leave analytics</h1><form method="get" class="report-filters"><label>Year<input type="number" name="year" min="2000" max="2100" value="{{ year }}"></label><button class="button" type="submit">View year</button></form>
+<div class="table-wrap"><table><thead><tr><th>Month</th><th>Requests</th><th>Leave days</th><th>Approved</th><th>Rejected</th></tr></thead><tbody>{% for item in months %}<tr><td>{{ ['January','February','March','April','May','June','July','August','September','October','November','December'][item.month-1] }}</td><td>{{ item.request_count }}</td><td>{{ item.leave_days }}</td><td>{{ item.approved_count }}</td><td>{{ item.rejected_count }}</td></tr>{% endfor %}</tbody></table></div></section>{% endblock %}
