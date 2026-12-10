@@ -194,3 +194,16 @@ CREATE TABLE IF NOT EXISTS team_approval_sla (
  updated_by INTEGER REFERENCES employees(id),
  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+
+CREATE TABLE IF NOT EXISTS leave_request_attachments (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ leave_request_id INTEGER NOT NULL REFERENCES leave_requests(id) ON DELETE CASCADE,
+ uploaded_by INTEGER REFERENCES employees(id) ON DELETE SET NULL,
+ original_name TEXT NOT NULL,
+ stored_name TEXT NOT NULL UNIQUE,
+ content_type TEXT NOT NULL,
+ file_size INTEGER NOT NULL CHECK(file_size BETWEEN 1 AND 5242880),
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_leave_attachments_request ON leave_request_attachments(leave_request_id,created_at,id);
