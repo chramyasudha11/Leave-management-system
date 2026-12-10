@@ -22,8 +22,8 @@ def build_app(tmp_path):
             (3, "Family schedule", "2026-12-03 10:00:00"),
         ]:
             cursor = db.execute(
-                "INSERT INTO leave_requests(employee_id,leave_type_id,start_date,end_date,total_days,reason,status) VALUES(1,1,?,?,1,'Original','approved')",
-                (start, start),
+                "INSERT INTO leave_requests(employee_id,leave_type_id,start_date,end_date,total_days,reason,status) VALUES(?,1,?,?,1,'Original','approved')",
+                (employee_id, start, start),
             )
             db.execute(
                 "INSERT INTO leave_cancellation_requests(leave_request_id,employee_id,reason,created_at) VALUES(?,?,?,?)",
