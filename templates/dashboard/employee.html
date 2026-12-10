@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}My dashboard | Leave Management{% endblock %}
+{% block content %}
+<section class="content-section">
+  <p class="eyebrow">Employee workspace</p><h1>Welcome, {{ session.get('full_name') }}</h1>
+  <div class="metric-grid">
+    <article class="metric-card"><span>Total requests</span><strong>{{ totals.total or 0 }}</strong></article>
+    <article class="metric-card"><span>Pending</span><strong>{{ totals.pending or 0 }}</strong></article>
+    <article class="metric-card"><span>Approved</span><strong>{{ totals.approved or 0 }}</strong></article>
+    <article class="metric-card"><span>Rejected</span><strong>{{ totals.rejected or 0 }}</strong></article>
+  </div>
+  <div class="section-heading"><h2>Leave balances</h2><a href="{{ url_for('leaves.list_requests') }}">Manage leave</a></div>
+  <div class="balance-grid">{% for item in balances %}<article class="feature-card"><strong>{{ item.name }}</strong><p class="balance-number">{{ item.annual_days - item.used_days }} days available</p><small>{{ item.used_days }} used out of {{ item.annual_days }}</small></article>{% else %}<p>No active leave policies are configured.</p>{% endfor %}</div>
+  <div class="section-heading"><h2>Recent requests</h2><a href="{{ url_for('leaves.list_requests') }}">View all</a></div>
+  <div class="table-wrap"><table><thead><tr><th>Leave type</th><th>Dates</th><th>Days</th><th>Status</th></tr></thead><tbody>{% for item in recent %}<tr><td>{{ item.leave_type }}</td><td>{{ item.start_date }} – {{ item.end_date }}</td><td>{{ item.total_days }}</td><td><span class="status {{ item.status }}">{{ item.status|title }}</span></td></tr>{% else %}<tr><td colspan="4">No requests submitted yet.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% endblock %}
