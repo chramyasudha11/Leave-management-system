@@ -14,3 +14,10 @@ h1 { font-size: clamp(2.2rem, 6vw, 4rem); line-height: 1.08; margin: 14px 0; col
 .feature-card h2 { margin-top: 0; color: #243b63; }
 .feature-card p { color: #64748b; line-height: 1.6; }
 .site-footer { text-align: center; padding: 22px; color: #94a3b8; font-size: .9rem; }
+
+.form-card { width: min(480px, 100%); margin: 48px auto; padding: 30px; background: #fff; border: 1px solid #e5eaf2; border-radius: 14px; }
+.form-card h1 { font-size: 2rem; }
+.form-card form { display: grid; gap: 16px; }
+.form-card label { display: grid; gap: 7px; font-weight: 600; }
+.form-card input { width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; }
+.form-card .button { border: 0; cursor: pointer; font: inherit; }
