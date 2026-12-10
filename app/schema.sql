@@ -87,3 +87,15 @@ CREATE TABLE IF NOT EXISTS leave_type_limits (
  min_days INTEGER NOT NULL DEFAULT 1 CHECK(min_days >= 1),
  max_days INTEGER NOT NULL DEFAULT 365 CHECK(max_days >= min_days)
 );
+
+CREATE TABLE IF NOT EXISTS leave_balance_adjustments (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+ leave_type_id INTEGER NOT NULL REFERENCES leave_types(id) ON DELETE CASCADE,
+ balance_year INTEGER NOT NULL,
+ adjustment_days INTEGER NOT NULL CHECK(adjustment_days <> 0),
+ reason TEXT NOT NULL,
+ created_by INTEGER REFERENCES employees(id),
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_balance_adjustments_employee_year ON leave_balance_adjustments(employee_id,leave_type_id,balance_year);
