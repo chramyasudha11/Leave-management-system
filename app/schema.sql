@@ -58,3 +58,16 @@ CREATE TABLE IF NOT EXISTS team_members (
  PRIMARY KEY(team_id,employee_id)
 );
 CREATE INDEX IF NOT EXISTS idx_team_members_employee ON team_members(employee_id);
+
+CREATE TABLE IF NOT EXISTS approval_delegations (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ manager_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+ delegate_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+ starts_on TEXT NOT NULL,
+ ends_on TEXT NOT NULL,
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ CHECK (ends_on >= starts_on),
+ CHECK (manager_id <> delegate_id),
+ UNIQUE(manager_id,delegate_id,starts_on,ends_on)
+);
+CREATE INDEX IF NOT EXISTS idx_delegations_active ON approval_delegations(delegate_id,starts_on,ends_on);
