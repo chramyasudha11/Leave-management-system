@@ -81,3 +81,9 @@ CREATE TABLE IF NOT EXISTS leave_blackout_periods (
  CHECK(end_date >= start_date)
 );
 CREATE INDEX IF NOT EXISTS idx_blackout_dates ON leave_blackout_periods(start_date,end_date);
+
+CREATE TABLE IF NOT EXISTS leave_type_limits (
+ leave_type_id INTEGER PRIMARY KEY REFERENCES leave_types(id) ON DELETE CASCADE,
+ min_days INTEGER NOT NULL DEFAULT 1 CHECK(min_days >= 1),
+ max_days INTEGER NOT NULL DEFAULT 365 CHECK(max_days >= min_days)
+);
