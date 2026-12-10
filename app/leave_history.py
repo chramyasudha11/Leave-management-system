@@ -18,7 +18,14 @@ def request_history(request_id):
     ).fetchone()
     if row is None:
         abort(404)
-    return render_template("leaves/history.html",item=row)
+    events=get_db().execute(
+        "SELECT a.action,a.details,a.created_at,e.full_name AS actor_name "
+        "FROM audit_logs a LEFT JOIN employees e ON e.id=a.actor_id "
+        "WHERE a.entity_type='leave_request' AND a.entity_id=? "
+        "ORDER BY a.created_at ASC,a.id ASC",
+        (request_id,)
+    ).fetchall()
+    return render_template("leaves/history.html",item=row,events=events)
 
 
 @history_bp.get("/my-history.csv")
