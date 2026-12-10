@@ -68,3 +68,21 @@ def delete_holiday(holiday_id):
     db.commit()
     flash("Holiday deleted." if cursor.rowcount else "Holiday not found.","success" if cursor.rowcount else "error")
     return redirect(url_for("holidays.manage_holidays"))
+
+
+@holidays_bp.get('/export.csv')
+@role_required('admin')
+def export_holidays():
+    import csv
+    import io
+    from flask import make_response
+    output=io.StringIO()
+    writer=csv.writer(output)
+    writer.writerow(['Date','Holiday'])
+    rows=get_db().execute('SELECT holiday_date,name FROM holidays ORDER BY holiday_date').fetchall()
+    for row in rows:
+        writer.writerow([row['holiday_date'],row['name']])
+    response=make_response(output.getvalue())
+    response.headers['Content-Type']='text/csv; charset=utf-8'
+    response.headers['Content-Disposition']='attachment; filename=company-holidays.csv'
+    return response
