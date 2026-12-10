@@ -52,8 +52,13 @@ def export_audit_history():
     output=io.StringIO()
     writer=csv.writer(output)
     writer.writerow(["Time","Actor","Action","Entity type","Entity ID","Details"])
+    def safe_csv_cell(value):
+        text = str(value if value is not None else "")
+        if text.lstrip(" \\t\\r\\n").startswith(("=", "+", "-", "@")):
+            return "'" + text
+        return text
     for event in filtered_events():
-        writer.writerow([event["created_at"],event["actor_name"] or "System",event["action"],event["entity_type"],event["entity_id"],event["details"]])
+        writer.writerow([event["created_at"],safe_csv_cell(event["actor_name"] or "System"),safe_csv_cell(event["action"]),safe_csv_cell(event["entity_type"]),event["entity_id"],safe_csv_cell(event["details"])])
     response=make_response(output.getvalue())
     response.headers["Content-Type"]="text/csv; charset=utf-8"
     response.headers["Content-Disposition"]="attachment; filename=audit-history.csv"
