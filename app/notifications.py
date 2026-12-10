@@ -41,3 +41,20 @@ def mark_read(notification_id):
     db.commit()
     flash("Notification marked as read.", "success")
     return redirect(url_for("notifications.inbox"))
+
+
+
+@notifications_bp.post("/<int:notification_id>/delete")
+@login_required
+def delete_notification(notification_id):
+    db = get_db()
+    cursor = db.execute(
+        "DELETE FROM notifications WHERE id=? AND employee_id=?",
+        (notification_id, session["employee_id"]),
+    )
+    db.commit()
+    if cursor.rowcount:
+        flash("Notification deleted.", "success")
+    else:
+        flash("Notification was not found.", "warning")
+    return redirect(url_for("notifications.inbox"))
