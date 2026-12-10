@@ -32,3 +32,39 @@ def manage_holidays():
                     raise
     rows = db.execute("SELECT * FROM holidays ORDER BY holiday_date").fetchall()
     return render_template("holidays/manage.html", holidays=rows)
+
+
+@holidays_bp.post("/<int:holiday_id>/edit")
+@role_required("admin")
+def edit_holiday(holiday_id):
+    db=get_db()
+    raw=request.form.get("holiday_date","")
+    name=request.form.get("name","").strip()
+    try:
+        holiday_date=date.fromisoformat(raw)
+    except ValueError:
+        holiday_date=None
+    if not holiday_date or not name:
+        flash("Enter a valid date and holiday name.","error")
+    else:
+        try:
+            cursor=db.execute("UPDATE holidays SET holiday_date=?,name=? WHERE id=?",(holiday_date.isoformat(),name,holiday_id))
+            db.commit()
+            flash("Holiday updated." if cursor.rowcount else "Holiday not found.","success" if cursor.rowcount else "error")
+        except Exception as error:
+            db.rollback()
+            if "UNIQUE" in str(error).upper():
+                flash("Another holiday already uses that date.","error")
+            else:
+                raise
+    return redirect(url_for("holidays.manage_holidays"))
+
+
+@holidays_bp.post("/<int:holiday_id>/delete")
+@role_required("admin")
+def delete_holiday(holiday_id):
+    db=get_db()
+    cursor=db.execute("DELETE FROM holidays WHERE id=?",(holiday_id,))
+    db.commit()
+    flash("Holiday deleted." if cursor.rowcount else "Holiday not found.","success" if cursor.rowcount else "error")
+    return redirect(url_for("holidays.manage_holidays"))
