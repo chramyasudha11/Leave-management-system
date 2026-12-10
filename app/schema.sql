@@ -126,3 +126,10 @@ CREATE TABLE IF NOT EXISTS leave_carry_forward_runs (
  UNIQUE(source_year,target_year),
  CHECK(target_year=source_year+1)
 );
+
+
+CREATE TABLE IF NOT EXISTS leave_type_request_rules (
+ leave_type_id INTEGER PRIMARY KEY REFERENCES leave_types(id) ON DELETE CASCADE,
+ minimum_notice_days INTEGER NOT NULL DEFAULT 0 CHECK(minimum_notice_days BETWEEN 0 AND 365),
+ maximum_advance_days INTEGER NOT NULL DEFAULT 3650 CHECK(maximum_advance_days BETWEEN 1 AND 3650)
+);
