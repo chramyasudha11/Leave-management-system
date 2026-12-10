@@ -146,3 +146,18 @@ CREATE TABLE IF NOT EXISTS leave_escalations (
  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_leave_escalations_status ON leave_escalations(status,created_at);
+
+
+CREATE TABLE IF NOT EXISTS leave_blackout_rules (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ name TEXT NOT NULL,
+ start_date TEXT NOT NULL,
+ end_date TEXT NOT NULL,
+ leave_type_id INTEGER REFERENCES leave_types(id) ON DELETE CASCADE,
+ team_id INTEGER REFERENCES teams(id) ON DELETE CASCADE,
+ created_by INTEGER REFERENCES employees(id),
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ CHECK(end_date >= start_date),
+ CHECK(length(trim(name)) > 0)
+);
+CREATE INDEX IF NOT EXISTS idx_targeted_blackout_dates ON leave_blackout_rules(start_date,end_date,leave_type_id,team_id);
