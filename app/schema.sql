@@ -99,3 +99,18 @@ CREATE TABLE IF NOT EXISTS leave_balance_adjustments (
  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_balance_adjustments_employee_year ON leave_balance_adjustments(employee_id,leave_type_id,balance_year);
+
+
+CREATE TABLE IF NOT EXISTS leave_cancellation_requests (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ leave_request_id INTEGER NOT NULL REFERENCES leave_requests(id) ON DELETE CASCADE,
+ employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+ reason TEXT NOT NULL,
+ status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
+ reviewer_comment TEXT NOT NULL DEFAULT '',
+ reviewed_by INTEGER REFERENCES employees(id),
+ reviewed_at TEXT,
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_cancellation_requests_status ON leave_cancellation_requests(status,created_at);
+CREATE INDEX IF NOT EXISTS idx_cancellation_requests_employee ON leave_cancellation_requests(employee_id,created_at);
