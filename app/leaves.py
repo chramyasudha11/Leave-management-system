@@ -32,7 +32,7 @@ def list_requests():
         "FROM leave_types lt LEFT JOIN leave_requests lr ON lr.leave_type_id=lt.id AND lr.employee_id=? "
         "GROUP BY lt.id ORDER BY lt.name", (session["employee_id"],)
     ).fetchall()
-    return render_template("leaves/list.html", requests=requests, leave_types=leave_types, balances=balances)
+    return render_template("leaves/list.html", requests=requests, leave_types=leave_types, balances=balances, current_date=date.today().isoformat())
 
 
 @leaves_bp.post("/leaves/request")
