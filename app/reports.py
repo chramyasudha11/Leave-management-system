@@ -1,6 +1,6 @@
 import csv
 import io
-from flask import Blueprint, make_response, render_template, request, url_for
+from flask import Blueprint, make_response, render_template, request, session
 from app.auth import role_required
 from app.db import get_db
 
@@ -15,6 +15,9 @@ def filtered_requests():
     employee = request.args.get("employee", "").strip()
     clauses = []
     params = []
+    if session.get("role") != "admin":
+        clauses.append("lr.employee_id IN (SELECT tm.employee_id FROM team_members tm JOIN teams t ON t.id=tm.team_id WHERE t.manager_id=?)")
+        params.append(session["employee_id"])
     if status in VALID_STATUSES:
         clauses.append("lr.status=?")
         params.append(status)
