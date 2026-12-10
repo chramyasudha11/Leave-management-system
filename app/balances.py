@@ -63,8 +63,13 @@ def export_adjustments():
     output=io.StringIO()
     writer=csv.writer(output)
     writer.writerow(['Adjustment ID','Employee','Email','Leave type','Year','Days','Reason','Recorded by','Created at'])
+    def safe_csv_cell(value):
+        text = str(value if value is not None else "")
+        if text.lstrip(" \\t\\r\\n").startswith(("=", "+", "-", "@")):
+            return "'" + text
+        return text
     for row in rows:
-        writer.writerow([row['id'],row['full_name'],row['email'],row['leave_type'],row['balance_year'],row['adjustment_days'],row['reason'],row['admin_name'] or 'Unknown',row['created_at']])
+        writer.writerow([row['id'],safe_csv_cell(row['full_name']),safe_csv_cell(row['email']),safe_csv_cell(row['leave_type']),row['balance_year'],row['adjustment_days'],safe_csv_cell(row['reason']),safe_csv_cell(row['admin_name'] or 'Unknown'),row['created_at']])
     response=make_response(output.getvalue())
     response.headers['Content-Type']='text/csv; charset=utf-8'
     response.headers['Content-Disposition']='attachment; filename=leave-balance-adjustments.csv'
