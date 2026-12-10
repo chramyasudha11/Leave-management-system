@@ -79,6 +79,8 @@ def update_coverage_policy(team_id):
         flash("Team not found.", "error")
     elif not raw_limit:
         db.execute("DELETE FROM team_coverage_policies WHERE team_id=?", (team_id,))
+        from app.audit import record_event
+        record_event(db, session["employee_id"], "team_leave_capacity_removed", "team", team_id, "Capacity limit removed")
         db.commit()
         flash("Team leave capacity limit removed.", "success")
     else:
@@ -95,6 +97,8 @@ def update_coverage_policy(team_id):
                 "max_concurrent_leave=excluded.max_concurrent_leave,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP",
                 (team_id, limit, session["employee_id"]),
             )
+            from app.audit import record_event
+            record_event(db, session["employee_id"], "team_leave_capacity_updated", "team", team_id, "Maximum concurrent leave: " + str(limit))
             db.commit()
             flash("Team leave capacity limit saved.", "success")
     return redirect(url_for("teams.manage_teams"))
