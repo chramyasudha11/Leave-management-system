@@ -19,6 +19,7 @@ from app.teams import teams_bp
 from app.delegations import delegations_bp
 from app.calendar import calendar_bp
 from app.leave_edits import leave_edits_bp
+from app.bulk_approvals import bulk_approvals_bp
 
 
 def create_app(test_config=None):
@@ -27,7 +28,7 @@ def create_app(test_config=None):
     if test_config:
         app.config.update(test_config)
     init_db_app(app)
-    for blueprint in (auth_bp, leaves_bp, approvals_bp, dashboard_bp, admin_bp, profile_bp, cancellations_bp, manager_dashboard_bp, notifications_bp, holidays_bp, audit_bp, reports_bp, teams_bp, delegations_bp, calendar_bp, leave_edits_bp):
+    for blueprint in (auth_bp, leaves_bp, approvals_bp, dashboard_bp, admin_bp, profile_bp, cancellations_bp, manager_dashboard_bp, notifications_bp, holidays_bp, audit_bp, reports_bp, teams_bp, delegations_bp, calendar_bp, leave_edits_bp, bulk_approvals_bp):
         app.register_blueprint(blueprint)
 
     @app.cli.command("create-admin")
