@@ -1,3 +1,5 @@
+import csv
+import io
 from datetime import date
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from app.auth import role_required
@@ -86,3 +88,48 @@ def export_holidays():
     response.headers['Content-Type']='text/csv; charset=utf-8'
     response.headers['Content-Disposition']='attachment; filename=company-holidays.csv'
     return response
+
+
+
+@holidays_bp.post("/import.csv")
+@role_required("admin")
+def import_holidays():
+    upload=request.files.get("holiday_file")
+    if not upload or not upload.filename.lower().endswith(".csv"):
+        flash("Choose a CSV file to import.","error")
+        return redirect(url_for("holidays.manage_holidays"))
+    raw=upload.stream.read(1024*1024+1)
+    if len(raw)>1024*1024:
+        flash("The CSV file must be no larger than 1 MB.","error")
+        return redirect(url_for("holidays.manage_holidays"))
+    try:
+        reader=csv.DictReader(io.StringIO(raw.decode("utf-8-sig")))
+        if not reader.fieldnames or not {"holiday_date","name"}.issubset(set(reader.fieldnames)):
+            raise ValueError("CSV must contain holiday_date and name columns.")
+        records=[]
+        seen=set()
+        for row in reader:
+            if len(records)>=500:
+                raise ValueError("A single import can contain at most 500 holidays.")
+            holiday=date.fromisoformat((row.get("holiday_date") or "").strip())
+            name=(row.get("name") or "").strip()
+            if not name or holiday.isoformat() in seen:
+                raise ValueError("Each row needs a unique date and a holiday name.")
+            seen.add(holiday.isoformat())
+            records.append((holiday.isoformat(),name))
+        if not records:
+            raise ValueError("The CSV contains no holiday rows.")
+        db=get_db()
+        db.executemany("INSERT INTO holidays(holiday_date,name) VALUES(?,?)",records)
+        db.commit()
+        flash(str(len(records))+" company holidays imported.","success")
+    except (UnicodeDecodeError,ValueError,csv.Error) as error:
+        get_db().rollback()
+        flash("Import cancelled: "+str(error),"error")
+    except Exception as error:
+        get_db().rollback()
+        if "UNIQUE" in str(error).upper():
+            flash("Import cancelled because one or more dates already exist.","error")
+        else:
+            raise
+    return redirect(url_for("holidays.manage_holidays"))
