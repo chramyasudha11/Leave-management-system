@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Company working week | Leave Management{% endblock %}
+{% block content %}
+<section class="content-section"><p class="eyebrow">Administration</p><h1>Company working week</h1>
+<p>Select the weekdays counted as working days when employees submit or edit leave. Public holidays are still excluded.</p>
+<section class="form-card"><form method="post">
+<fieldset><legend>Working days</legend>
+{% for day in weekdays %}<label><input type="checkbox" name="weekdays" value="{{ loop.index0 }}" {% if loop.index0 in working_weekdays %}checked{% endif %}> {{ day }}</label>{% endfor %}
+</fieldset>
+<button class="button" type="submit">Save working week</button>
+</form></section>
+<p><small>When no schedule has been saved, the system uses Monday to Friday.</small></p>
+</section>
+{% endblock %}

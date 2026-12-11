@@ -3,6 +3,7 @@ from flask import Blueprint, flash, redirect, render_template, request, session,
 from app.auth import login_required
 from app.db import get_db
 from app.leaves import business_days
+from app.workweek import get_working_weekdays
 
 leave_edits_bp=Blueprint("leave_edits",__name__)
 
@@ -31,7 +32,7 @@ def edit_request(request_id):
             flash("Enter a valid future date range, leave type and reason.","error")
         else:
             holidays={date.fromisoformat(r["holiday_date"]) for r in db.execute("SELECT holiday_date FROM holidays").fetchall()}
-            days=business_days(start,end,holidays)
+            days=business_days(start,end,holidays,get_working_weekdays())
             blackout=db.execute(
                 "SELECT name FROM leave_blackout_periods WHERE NOT(end_date < ? OR start_date > ?) LIMIT 1",
                 (start.isoformat(),end.isoformat())

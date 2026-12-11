@@ -179,3 +179,10 @@ CREATE TABLE IF NOT EXISTS team_coverage_policies (
  updated_by INTEGER REFERENCES employees(id),
  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+
+CREATE TABLE IF NOT EXISTS company_working_days (
+ weekday INTEGER PRIMARY KEY CHECK(weekday BETWEEN 0 AND 6),
+ updated_by INTEGER REFERENCES employees(id),
+ updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
