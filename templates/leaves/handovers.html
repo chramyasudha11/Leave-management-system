@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}My handovers | Leave Management{% endblock %}
+{% block content %}
+<section class="content-section">
+<h1>My handover requests</h1>
+<p>Review requests from teammates who have assigned you as their backup during leave.</p>
+<div class="approval-list">
+{% for item in handovers %}
+<article class="feature-card">
+<h2>{{ item.employee_name }} · {{ item.leave_type }}</h2>
+<p>{{ item.start_date }} – {{ item.end_date }} · {{ item.total_days }} working days</p>
+<p><strong>Handover notes:</strong> {{ item.notes }}</p>
+<p><strong>Status:</strong> <span class="status {{ item.status }}">{{ item.status|title }}</span></p>
+{% if item.response_note %}<p><strong>Your response:</strong> {{ item.response_note }}</p>{% endif %}
+{% if item.status == 'pending' %}
+<form method="post" action="{{ url_for('handovers.respond_to_handover', handover_id=item.id) }}">
+<label>Response note (optional)<textarea name="response_note" rows="2" maxlength="500"></textarea></label>
+<div class="button-row"><button class="button" type="submit" name="decision" value="accepted">Accept handover</button><button class="button secondary-button" type="submit" name="decision" value="declined">Decline</button></div>
+</form>
+{% endif %}
+</article>
+{% else %}<p>You do not have any handover requests.</p>{% endfor %}
+</div>
+</section>
+{% endblock %}

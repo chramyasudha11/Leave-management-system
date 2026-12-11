@@ -1,5 +1,6 @@
 import csv
 import io
+from datetime import date
 from flask import Blueprint, abort, make_response, render_template, session
 from app.auth import login_required
 from app.db import get_db
@@ -27,6 +28,19 @@ def request_history(request_id):
         "WHERE c.leave_request_id=? ORDER BY c.created_at ASC,c.id ASC",
         (request_id,)
     ).fetchall()
+    handover=get_db().execute(
+        "SELECT h.*,e.full_name AS backup_name,e.email AS backup_email "
+        "FROM leave_request_handovers h JOIN employees e ON e.id=h.backup_employee_id "
+        "WHERE h.leave_request_id=?",
+        (request_id,)
+    ).fetchone()
+    backup_candidates=get_db().execute(
+        "SELECT DISTINCT e.id,e.full_name,e.email FROM team_members mine "
+        "JOIN team_members theirs ON theirs.team_id=mine.team_id "
+        "JOIN employees e ON e.id=theirs.employee_id "
+        "WHERE mine.employee_id=? AND e.id<>? AND e.is_active=1 ORDER BY e.full_name",
+        (row["employee_id"],row["employee_id"])
+    ).fetchall()
     attachments=get_db().execute(
         "SELECT id,original_name,content_type,file_size,created_at,uploaded_by FROM leave_request_attachments "
         "WHERE leave_request_id=? ORDER BY created_at ASC,id ASC",
@@ -39,7 +53,7 @@ def request_history(request_id):
         "ORDER BY a.created_at ASC,a.id ASC",
         (request_id,)
     ).fetchall()
-    return render_template("leaves/history.html",item=row,events=events,comments=comments,attachments=attachments)
+    return render_template("leaves/history.html",item=row,events=events,comments=comments,attachments=attachments,handover=handover,backup_candidates=backup_candidates,current_date=date.today().isoformat())
 
 
 @history_bp.get("/my-history.csv")
