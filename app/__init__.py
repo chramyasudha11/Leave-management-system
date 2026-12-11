@@ -27,6 +27,7 @@ from app.leave_history import history_bp
 from app.withdraw import withdraw_bp
 from app.team_calendar import team_calendar_bp
 from app.balances import balances_bp
+from app.balance_overview import balance_overview_bp
 from app.cancellation_requests import cancellation_requests_bp
 
 
