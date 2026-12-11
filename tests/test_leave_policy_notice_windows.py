@@ -19,6 +19,7 @@ def setup_policy_app(tmp_path):
         db.execute(
             "INSERT INTO leave_type_request_rules(leave_type_id,minimum_notice_days,maximum_advance_days) VALUES(1,5,30)"
         )
+        db.execute("INSERT INTO leave_policy_acknowledgements(employee_id,leave_type_id,policy_version) VALUES(1,1,1)")
         db.commit()
     return app
 
@@ -28,7 +29,7 @@ def test_leave_request_enforces_minimum_notice_and_maximum_advance(tmp_path):
     client = app.test_client()
     with client.session_transaction() as session:
         session.update(employee_id=1, role="employee", full_name="Worker")
-    too_soon = (date.today() + timedelta(days=2)).isoformat()
+    too_soon = (date.today() + timedelta(days=3)).isoformat()
     response = client.post(
         "/leaves/request",
         data={"leave_type_id": "1", "start_date": too_soon, "end_date": too_soon, "reason": "Personal appointment"},

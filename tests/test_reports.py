@@ -10,6 +10,8 @@ def report_client(tmp_path):
         db.execute("INSERT INTO employees(full_name,email,password_hash,role) VALUES('Manager','manager@example.com','hash','manager')")
         db.execute("INSERT INTO employees(full_name,email,password_hash) VALUES('Employee','employee@example.com','hash')")
         db.execute("INSERT INTO leave_types(name,annual_days) VALUES('Annual',20)")
+        db.execute("INSERT INTO teams(name,manager_id) VALUES('Operations',1)")
+        db.execute("INSERT INTO team_members(team_id,employee_id) VALUES(1,2)")
         db.execute("INSERT INTO leave_requests(employee_id,leave_type_id,start_date,end_date,total_days,reason,status) VALUES(2,1,'2099-01-05','2099-01-05',1,'Trip','approved')")
         db.commit()
     client = app.test_client()

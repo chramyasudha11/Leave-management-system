@@ -1,6 +1,6 @@
 from datetime import date
 from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
-from app.auth import login_required
+from app.auth import login_required, role_required
 from app.db import get_db
 
 approvals_bp=Blueprint("approvals",__name__)
@@ -18,7 +18,7 @@ def can_review_employee(db, employee_id):
 
 
 @approvals_bp.get("/approvals")
-@login_required
+@role_required("manager", "admin")
 def approval_queue():
     db=get_db()
     search=request.args.get("q","").strip()

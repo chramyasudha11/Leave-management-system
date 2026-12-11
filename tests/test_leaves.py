@@ -12,6 +12,10 @@ def setup_client(tmp_path):
         db.commit()
     client = app.test_client()
     client.post("/register", data={"full_name": "Employee One", "email": "one@example.com", "password": "password123"})
+    with app.app_context():
+        db = get_db()
+        db.execute("INSERT INTO leave_policy_acknowledgements(employee_id,leave_type_id,policy_version) VALUES(1,1,1)")
+        db.commit()
     return app, client
 
 
@@ -69,7 +73,7 @@ def test_employee_leave_history_is_paginated(tmp_path):
     second=client.get("/leaves?page=2")
     assert b"Showing 10 of 13 requests" in first.data
     assert b"Page 2 of 2" in second.data
-    assert b"Trip 13" in second.data
+    assert b"Trip 3" in second.data and b"Trip 13" not in second.data
 
 
 

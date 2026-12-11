@@ -15,7 +15,7 @@ def _balance_report():
     employee = request.args.get("employee", "").strip()[:100]
     leave_type_id = request.args.get("leave_type_id", type=int)
     clauses = []
-    params = [year, year, year]
+    params = [str(year), str(year), str(year)]
     if employee:
         clauses.append("(full_name LIKE ? OR email LIKE ?)")
         params.extend(["%" + employee + "%", "%" + employee + "%"])

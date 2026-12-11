@@ -242,7 +242,7 @@ def edit_leave_type(type_id):
         "FROM leave_types lt LEFT JOIN leave_type_limits lim ON lim.leave_type_id=lt.id "
         "LEFT JOIN leave_type_request_rules r ON r.leave_type_id=lt.id WHERE lt.id=?",
         (type_id,),
-    )
+    ).fetchone()
     if not existing:
         flash("Leave type not found.","error")
     elif not name or annual_days is None or annual_days<0 or min_days is None or max_days is None or min_days<1 or max_days<min_days or notice_days is None or notice_days<0 or notice_days>365 or advance_days is None or advance_days<1 or advance_days>3650:

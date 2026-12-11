@@ -21,7 +21,7 @@ def request_history(request_id):
     if row is None:
         abort(404)
     if row["employee_id"] != session["employee_id"] and not can_review_employee(get_db(), row["employee_id"]):
-        abort(403)
+        abort(404)
     comments=get_db().execute(
         "SELECT c.body,c.created_at,e.full_name AS author_name,c.author_id "
         "FROM leave_request_comments c LEFT JOIN employees e ON e.id=c.author_id "

@@ -40,7 +40,7 @@ from app.handovers import handovers_bp
 
 
 def create_app(test_config=None):
-    app = Flask(__name__)
+    app = Flask(__name__, template_folder="../templates", static_folder="../static")
     app.config.from_object(Config)
     app.config.setdefault("LEAVE_UPLOAD_FOLDER", os.path.join(app.instance_path, "leave_uploads"))
     app.config.setdefault("MAX_CONTENT_LENGTH", 5 * 1024 * 1024)
