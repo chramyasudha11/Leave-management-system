@@ -39,12 +39,17 @@ def edit_profile():
 def change_password():
     current = request.form.get("current_password", "")
     new_password = request.form.get("new_password", "")
+    confirm_password = request.form.get("confirm_password", "")
     db = get_db()
     employee = db.execute("SELECT password_hash FROM employees WHERE id=?", (session["employee_id"],)).fetchone()
     if employee is None or not check_password_hash(employee["password_hash"], current):
         flash("Your current password is incorrect.", "error")
-    elif len(new_password) < 8:
-        flash("The new password must contain at least 8 characters.", "error")
+    elif len(new_password) < 8 or not any(ch.isupper() for ch in new_password) or not any(ch.islower() for ch in new_password) or not any(ch.isdigit() for ch in new_password):
+        flash("Use at least 8 characters with an uppercase letter, a lowercase letter and a number.", "error")
+    elif new_password != confirm_password:
+        flash("The new password and confirmation do not match.", "error")
+    elif check_password_hash(employee["password_hash"], new_password):
+        flash("Choose a password different from your current password.", "error")
     else:
         db.execute("UPDATE employees SET password_hash=? WHERE id=?", (generate_password_hash(new_password), session["employee_id"]))
         db.commit()
