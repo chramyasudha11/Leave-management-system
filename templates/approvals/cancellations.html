@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Leave cancellation approvals | Leave Management{% endblock %}
+{% block content %}
+<section class="content-section">
+<p class="eyebrow">Manager workspace</p><h1>Approved leave cancellation requests</h1>
+<p>Review employee requests to cancel leave that was previously approved.</p>
+<div class="approval-list">
+{% for item in requests %}
+<article class="approval-card">
+<div class="approval-heading"><div><h2>{{ item.employee_name }}</h2><p>{{ item.leave_type }} · {{ item.start_date }} – {{ item.end_date }} · {{ item.total_days }} working days</p></div><span class="status pending">Awaiting review</span></div>
+<p><strong>Original leave reason:</strong> {{ item.leave_reason }}</p>
+<p><strong>Cancellation reason:</strong> {{ item.cancellation_reason }}</p>
+<form method="post" action="{{ url_for('cancellation_requests.decide_cancellation_request', cancellation_id=item.cancellation_id) }}">
+<label>Reviewer comment<textarea name="reviewer_comment" rows="2" maxlength="1000" placeholder="Required when rejecting; optional when approving"></textarea></label>
+<div class="decision-actions"><button class="button approve-button" type="submit" name="decision" value="approved">Approve cancellation</button><button class="button reject-button" type="submit" name="decision" value="rejected">Reject cancellation</button></div>
+</form>
+</article>
+{% else %}
+<div class="feature-card"><h2>No cancellation requests</h2><p>There are no approved-leave cancellation requests awaiting your review.</p></div>
+{% endfor %}
+</div></section>
+{% endblock %}
