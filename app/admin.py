@@ -8,10 +8,24 @@ admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 @admin_bp.get("/employees")
 @role_required("admin")
 def employees():
-    rows = get_db().execute(
-        "SELECT id, full_name, email, role, is_active, created_at FROM employees ORDER BY full_name"
-    ).fetchall()
-    return render_template("admin/employees.html", employees=rows)
+    db=get_db()
+    query=request.args.get("q","").strip()
+    role=request.args.get("role","").strip()
+    status=request.args.get("status","").strip()
+    clauses=[]
+    params=[]
+    if query:
+        clauses.append("(full_name LIKE ? OR email LIKE ?)")
+        params.extend(["%"+query+"%","%"+query+"%"])
+    if role in ("admin","manager","employee"):
+        clauses.append("role=?")
+        params.append(role)
+    if status in ("active","inactive"):
+        clauses.append("is_active=?")
+        params.append(1 if status=="active" else 0)
+    where=(" WHERE "+" AND ".join(clauses)) if clauses else ""
+    rows=db.execute("SELECT id,full_name,email,role,is_active,created_at FROM employees"+where+" ORDER BY full_name",params).fetchall()
+    return render_template("admin/employees.html",employees=rows)
 
 
 @admin_bp.post("/employees/<int:employee_id>")
