@@ -1,4 +1,4 @@
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 from app.auth import role_required
 from app.db import get_db
 
@@ -26,7 +26,7 @@ def manage_teams():
                     flash("A team with that name already exists.","error")
                 else:
                     raise
-    teams=db.execute("SELECT t.*,e.full_name AS manager_name,(SELECT COUNT(*) FROM team_members tm WHERE tm.team_id=t.id) AS member_count FROM teams t JOIN employees e ON e.id=t.manager_id ORDER BY t.name").fetchall()
+    teams=db.execute("SELECT t.*,e.full_name AS manager_name,(SELECT COUNT(*) FROM team_members tm WHERE tm.team_id=t.id) AS member_count,COALESCE(p.max_concurrent_leave,0) AS max_concurrent_leave FROM teams t JOIN employees e ON e.id=t.manager_id LEFT JOIN team_coverage_policies p ON p.team_id=t.id ORDER BY t.name").fetchall()
     managers=db.execute("SELECT id,full_name FROM employees WHERE role IN ('manager','admin') AND is_active=1 ORDER BY full_name").fetchall()
     employees=db.execute("SELECT id,full_name,email FROM employees WHERE role='employee' AND is_active=1 ORDER BY full_name").fetchall()
     memberships=db.execute("SELECT team_id,employee_id FROM team_members").fetchall()
@@ -68,3 +68,38 @@ def reassign_manager(team_id):
         db.commit()
         flash("Team manager reassigned.","success")
     return redirect(url_for("teams.manage_teams"))
+
+@teams_bp.post("/<int:team_id>/coverage-policy")
+@role_required("admin")
+def update_coverage_policy(team_id):
+    db = get_db()
+    team = db.execute("SELECT id FROM teams WHERE id=?", (team_id,)).fetchone()
+    raw_limit = request.form.get("max_concurrent_leave", "").strip()
+    if team is None:
+        flash("Team not found.", "error")
+    elif not raw_limit:
+        db.execute("DELETE FROM team_coverage_policies WHERE team_id=?", (team_id,))
+        from app.audit import record_event
+        record_event(db, session["employee_id"], "team_leave_capacity_removed", "team", team_id, "Capacity limit removed")
+        db.commit()
+        flash("Team leave capacity limit removed.", "success")
+    else:
+        try:
+            limit = int(raw_limit)
+        except ValueError:
+            limit = 0
+        if limit < 1 or limit > 100:
+            flash("Enter a team leave capacity between 1 and 100, or leave it blank for no limit.", "error")
+        else:
+            db.execute(
+                "INSERT INTO team_coverage_policies(team_id,max_concurrent_leave,updated_by,updated_at) "
+                "VALUES(?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(team_id) DO UPDATE SET "
+                "max_concurrent_leave=excluded.max_concurrent_leave,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP",
+                (team_id, limit, session["employee_id"]),
+            )
+            from app.audit import record_event
+            record_event(db, session["employee_id"], "team_leave_capacity_updated", "team", team_id, "Maximum concurrent leave: " + str(limit))
+            db.commit()
+            flash("Team leave capacity limit saved.", "success")
+    return redirect(url_for("teams.manage_teams"))
+

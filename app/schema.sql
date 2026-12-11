@@ -171,3 +171,11 @@ CREATE TABLE IF NOT EXISTS leave_request_comments (
  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_leave_request_comments ON leave_request_comments(leave_request_id,created_at,id);
+
+
+CREATE TABLE IF NOT EXISTS team_coverage_policies (
+ team_id INTEGER PRIMARY KEY REFERENCES teams(id) ON DELETE CASCADE,
+ max_concurrent_leave INTEGER NOT NULL CHECK(max_concurrent_leave BETWEEN 1 AND 100),
+ updated_by INTEGER REFERENCES employees(id),
+ updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
