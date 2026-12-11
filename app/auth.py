@@ -55,6 +55,7 @@ def register():
                 session["employee_id"] = cursor.lastrowid
                 session["full_name"] = name
                 session["role"] = "employee"
+                session.permanent = True
                 flash("Your account has been created.", "success")
                 return redirect(url_for("index"))
             except Exception as error:
@@ -81,6 +82,7 @@ def login():
             session["employee_id"] = employee["id"]
             session["full_name"] = employee["full_name"]
             session["role"] = employee["role"]
+            session.permanent = True
             flash("Welcome back.", "success")
             return redirect(url_for("index"))
     return render_template("auth/login.html")
