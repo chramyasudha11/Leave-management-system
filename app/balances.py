@@ -28,8 +28,19 @@ def manage_balances():
             flash("Leave balance adjustment recorded.","success")
     employees=db.execute("SELECT id,full_name,email FROM employees WHERE is_active=1 ORDER BY full_name").fetchall()
     types=db.execute("SELECT id,name FROM leave_types ORDER BY name").fetchall()
-    rows=db.execute("SELECT a.*,e.full_name,lt.name AS leave_type,actor.full_name AS admin_name FROM leave_balance_adjustments a JOIN employees e ON e.id=a.employee_id JOIN leave_types lt ON lt.id=a.leave_type_id LEFT JOIN employees actor ON actor.id=a.created_by ORDER BY a.created_at DESC,a.id DESC LIMIT 250").fetchall()
-    return render_template("admin/leave_balances.html",employees=employees,leave_types=types,adjustments=rows,current_year=date.today().year)
+    employee_filter=request.args.get('employee','').strip()[:100]
+    year_filter=request.args.get('year','').strip()
+    clauses=[]
+    params=[]
+    if employee_filter:
+        clauses.append('(e.full_name LIKE ? OR e.email LIKE ?)')
+        params.extend(['%'+employee_filter+'%','%'+employee_filter+'%'])
+    if year_filter.isdigit() and len(year_filter)==4:
+        clauses.append('a.balance_year=?')
+        params.append(int(year_filter))
+    where=(' WHERE '+' AND '.join(clauses)) if clauses else ''
+    rows=db.execute("SELECT a.*,e.full_name,e.email,lt.name AS leave_type,actor.full_name AS admin_name FROM leave_balance_adjustments a JOIN employees e ON e.id=a.employee_id JOIN leave_types lt ON lt.id=a.leave_type_id LEFT JOIN employees actor ON actor.id=a.created_by"+where+" ORDER BY a.created_at DESC,a.id DESC LIMIT 500",params).fetchall()
+    return render_template("admin/leave_balances.html",employees=employees,leave_types=types,adjustments=rows,current_year=date.today().year,employee_filter=employee_filter,year_filter=year_filter)
 
 @balances_bp.get('/export.csv')
 @role_required('admin')
@@ -37,7 +48,18 @@ def export_adjustments():
     import csv
     import io
     from flask import make_response
-    rows=get_db().execute("SELECT a.id,e.full_name,e.email,lt.name AS leave_type,a.balance_year,a.adjustment_days,a.reason,actor.full_name AS admin_name,a.created_at FROM leave_balance_adjustments a JOIN employees e ON e.id=a.employee_id JOIN leave_types lt ON lt.id=a.leave_type_id LEFT JOIN employees actor ON actor.id=a.created_by ORDER BY a.created_at DESC,a.id DESC").fetchall()
+    employee_filter=request.args.get('employee','').strip()[:100]
+    year_filter=request.args.get('year','').strip()
+    clauses=[]
+    params=[]
+    if employee_filter:
+        clauses.append('(e.full_name LIKE ? OR e.email LIKE ?)')
+        params.extend(['%'+employee_filter+'%','%'+employee_filter+'%'])
+    if year_filter.isdigit() and len(year_filter)==4:
+        clauses.append('a.balance_year=?')
+        params.append(int(year_filter))
+    where=(' WHERE '+' AND '.join(clauses)) if clauses else ''
+    rows=get_db().execute("SELECT a.id,e.full_name,e.email,lt.name AS leave_type,a.balance_year,a.adjustment_days,a.reason,actor.full_name AS admin_name,a.created_at FROM leave_balance_adjustments a JOIN employees e ON e.id=a.employee_id JOIN leave_types lt ON lt.id=a.leave_type_id LEFT JOIN employees actor ON actor.id=a.created_by"+where+" ORDER BY a.created_at DESC,a.id DESC",params).fetchall()
     output=io.StringIO()
     writer=csv.writer(output)
     writer.writerow(['Adjustment ID','Employee','Email','Leave type','Year','Days','Reason','Recorded by','Created at'])
