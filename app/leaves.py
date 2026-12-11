@@ -50,7 +50,12 @@ def list_requests():
         " ORDER BY " + order_by + " LIMIT ? OFFSET ?",
         params + [per_page, (page - 1) * per_page],
     ).fetchall()
-    leave_types = db.execute("SELECT * FROM leave_types WHERE is_active = 1 ORDER BY name").fetchall()
+    leave_types = db.execute(
+        "SELECT lt.*,EXISTS(SELECT 1 FROM leave_policy_acknowledgements a "
+        "WHERE a.employee_id=? AND a.leave_type_id=lt.id AND a.policy_version=lt.policy_version) AS policy_acknowledged "
+        "FROM leave_types lt WHERE lt.is_active=1 ORDER BY lt.name",
+        (session["employee_id"],),
+    ).fetchall()
     resubmit_source = None
     resubmit_id = request.args.get("resubmit", type=int)
     if resubmit_id:
@@ -98,6 +103,13 @@ def create_request():
     leave_type = db.execute("SELECT * FROM leave_types WHERE id=? AND is_active=1", (leave_type_id,)).fetchone()
     if leave_type is None:
         flash("Select an active leave type.", "error")
+        return redirect(url_for("leaves.list_requests"))
+    acknowledged = db.execute(
+        "SELECT 1 FROM leave_policy_acknowledgements WHERE employee_id=? AND leave_type_id=? AND policy_version=?",
+        (session["employee_id"], leave_type_id, leave_type["policy_version"]),
+    ).fetchone()
+    if acknowledged is None:
+        flash("Read and acknowledge the current leave policy before submitting this request.", "error")
         return redirect(url_for("leaves.list_requests"))
     limits = db.execute("SELECT min_days,max_days FROM leave_type_limits WHERE leave_type_id=?", (leave_type_id,)).fetchone()
     minimum = limits["min_days"] if limits else 1
@@ -222,18 +234,35 @@ def edit_leave_type(type_id):
     max_days=request.form.get("max_days",type=int)
     notice_days=request.form.get("minimum_notice_days",0,type=int)
     advance_days=request.form.get("maximum_advance_days",3650,type=int)
-    existing=db.execute("SELECT id FROM leave_types WHERE id=?",(type_id,)).fetchone()
+    existing=db.execute(
+        "SELECT lt.id,lt.description,lt.annual_days,lt.policy_version,"
+        "COALESCE(lim.min_days,1) AS min_days,COALESCE(lim.max_days,365) AS max_days,"
+        "COALESCE(r.minimum_notice_days,0) AS minimum_notice_days,"
+        "COALESCE(r.maximum_advance_days,3650) AS maximum_advance_days "
+        "FROM leave_types lt LEFT JOIN leave_type_limits lim ON lim.leave_type_id=lt.id "
+        "LEFT JOIN leave_type_request_rules r ON r.leave_type_id=lt.id WHERE lt.id=?",
+        (type_id,),
+    )
     if not existing:
         flash("Leave type not found.","error")
     elif not name or annual_days is None or annual_days<0 or min_days is None or max_days is None or min_days<1 or max_days<min_days or notice_days is None or notice_days<0 or notice_days>365 or advance_days is None or advance_days<1 or advance_days>3650:
         flash("Enter a name, non-negative annual allowance and valid duration limits.","error")
     else:
         try:
-            db.execute("UPDATE leave_types SET name=?,description=?,annual_days=? WHERE id=?",(name,description,annual_days,type_id))
+            policy_changed = (
+                description != (existing["description"] or "") or annual_days != existing["annual_days"]
+                or min_days != existing["min_days"] or max_days != existing["max_days"]
+                or notice_days != existing["minimum_notice_days"]
+                or advance_days != existing["maximum_advance_days"]
+            )
+            db.execute(
+                "UPDATE leave_types SET name=?,description=?,annual_days=?,policy_version=policy_version+? WHERE id=?",
+                (name,description,annual_days,1 if policy_changed else 0,type_id),
+            )
             db.execute("INSERT INTO leave_type_limits(leave_type_id,min_days,max_days) VALUES(?,?,?) ON CONFLICT(leave_type_id) DO UPDATE SET min_days=excluded.min_days,max_days=excluded.max_days",(type_id,min_days,max_days))
             db.execute("INSERT INTO leave_type_request_rules(leave_type_id,minimum_notice_days,maximum_advance_days) VALUES(?,?,?) ON CONFLICT(leave_type_id) DO UPDATE SET minimum_notice_days=excluded.minimum_notice_days,maximum_advance_days=excluded.maximum_advance_days",(type_id,notice_days,advance_days))
             from app.audit import record_event
-            record_event(db,session["employee_id"],"leave_policy_updated","leave_type",type_id,"Updated "+name+" policy")
+            record_event(db,session["employee_id"],"leave_policy_updated","leave_type",type_id,"Updated "+name+" policy; version "+str(existing["policy_version"] + (1 if policy_changed else 0)))
             db.commit()
             flash("Leave policy updated.","success")
         except Exception as error:
@@ -243,3 +272,32 @@ def edit_leave_type(type_id):
             else:
                 raise
     return redirect(url_for("leaves.manage_leave_types"))
+
+
+@leaves_bp.post("/leave-types/<int:type_id>/acknowledge")
+@login_required
+def acknowledge_leave_policy(type_id):
+    db = get_db()
+    policy = db.execute(
+        "SELECT id,policy_version FROM leave_types WHERE id=? AND is_active=1",
+        (type_id,),
+    ).fetchone()
+    if policy is None:
+        flash("This leave policy is unavailable.", "error")
+        return redirect(url_for("leaves.list_requests"))
+    cursor = db.execute(
+        "INSERT OR IGNORE INTO leave_policy_acknowledgements(employee_id,leave_type_id,policy_version) VALUES(?,?,?)",
+        (session["employee_id"], type_id, policy["policy_version"]),
+    )
+    if cursor.rowcount:
+        from app.audit import record_event
+        record_event(
+            db, session["employee_id"], "leave_policy_acknowledged", "leave_type", type_id,
+            "Acknowledged policy version " + str(policy["policy_version"]),
+        )
+        db.commit()
+        flash("Leave policy acknowledged. You can now request this leave type.", "success")
+    else:
+        db.rollback()
+        flash("You have already acknowledged the current version of this policy.", "info")
+    return redirect(url_for("leaves.list_requests"))
