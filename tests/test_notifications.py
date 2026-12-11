@@ -20,3 +20,41 @@ def test_employee_can_view_and_mark_notification_read(tmp_path):
     client.post("/notifications/1/read")
     with app.app_context():
         assert get_db().execute("SELECT is_read FROM notifications WHERE id=1").fetchone()[0] == 1
+
+
+
+def test_employee_can_delete_own_notification(tmp_path):
+    app = create_app({"TESTING": True, "SECRET_KEY": "test", "DATABASE": str(tmp_path / "delete-notice.db")})
+    with app.app_context():
+        init_db()
+        db = get_db()
+        db.execute("INSERT INTO employees(full_name,email,password_hash) VALUES('Employee','one@example.com','hash')")
+        db.execute("INSERT INTO notifications(employee_id,title,message) VALUES(1,'Private','Own notification')")
+        db.commit()
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session["employee_id"] = 1
+        session["role"] = "employee"
+    response = client.post("/notifications/1/delete", follow_redirects=True)
+    assert response.status_code == 200
+    with app.app_context():
+        assert get_db().execute("SELECT COUNT(*) FROM notifications").fetchone()[0] == 0
+
+
+def test_employee_cannot_delete_another_employees_notification(tmp_path):
+    app = create_app({"TESTING": True, "SECRET_KEY": "test", "DATABASE": str(tmp_path / "other-notice.db")})
+    with app.app_context():
+        init_db()
+        db = get_db()
+        db.execute("INSERT INTO employees(full_name,email,password_hash) VALUES('One','one@example.com','hash')")
+        db.execute("INSERT INTO employees(full_name,email,password_hash) VALUES('Two','two@example.com','hash')")
+        db.execute("INSERT INTO notifications(employee_id,title,message) VALUES(2,'Private','Other notification')")
+        db.commit()
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session["employee_id"] = 1
+        session["role"] = "employee"
+    client.post("/notifications/1/delete")
+    with app.app_context():
+        row = get_db().execute("SELECT employee_id FROM notifications WHERE id=1").fetchone()
+        assert row["employee_id"] == 2
