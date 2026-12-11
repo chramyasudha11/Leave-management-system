@@ -68,6 +68,7 @@ def approval_queue():
     page=max(1,min(request.args.get("page",1,type=int),pages))
     rows=db.execute(
         "SELECT lr.*,e.full_name AS employee_name,e.email,lt.name AS leave_type, "
+        "CAST(julianday('now')-julianday(lr.created_at) AS INTEGER) AS waiting_days, ""(SELECT COUNT(*) FROM leave_escalations x WHERE x.leave_request_id=lr.id) AS escalation_count, "
         "(SELECT COUNT(DISTINCT other.employee_id) FROM leave_requests other "
         "JOIN team_members other_member ON other_member.employee_id=other.employee_id "
         "JOIN team_members requester_member ON requester_member.team_id=other_member.team_id "

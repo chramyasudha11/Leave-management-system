@@ -133,3 +133,16 @@ CREATE TABLE IF NOT EXISTS leave_type_request_rules (
  minimum_notice_days INTEGER NOT NULL DEFAULT 0 CHECK(minimum_notice_days BETWEEN 0 AND 365),
  maximum_advance_days INTEGER NOT NULL DEFAULT 3650 CHECK(maximum_advance_days BETWEEN 1 AND 3650)
 );
+
+
+CREATE TABLE IF NOT EXISTS leave_escalations (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ leave_request_id INTEGER NOT NULL UNIQUE REFERENCES leave_requests(id) ON DELETE CASCADE,
+ escalated_by INTEGER REFERENCES employees(id),
+ status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','resolved')),
+ admin_comment TEXT NOT NULL DEFAULT '',
+ resolved_by INTEGER REFERENCES employees(id),
+ resolved_at TEXT,
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_leave_escalations_status ON leave_escalations(status,created_at);
