@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Leave reports | Leave Management{% endblock %}
+{% block content %}
+<section class="content-section"><h1>Leave reports</h1><p>Filter leave requests and export the matching records.</p>
+<form class="report-filters" method="get" action="{{ url_for('reports.report_page') }}">
+<label>Employee name<input name="employee" value="{{ request.args.get('employee','') }}" placeholder="Search employee"></label>
+<label>Status<select name="status"><option value="">All statuses</option>{% for status in ['pending','approved','rejected','cancelled'] %}<option value="{{ status }}" {% if request.args.get('status') == status %}selected{% endif %}>{{ status|title }}</option>{% endfor %}</select></label>
+<label>From date<input type="date" name="start_date" value="{{ request.args.get('start_date','') }}"></label>
+<label>To date<input type="date" name="end_date" value="{{ request.args.get('end_date','') }}"></label>
+<button class="button" type="submit">Apply filters</button>
+<a class="button secondary-button" href="{{ url_for('reports.export_leave_requests', **request.args) }}">Download CSV</a>
+</form>
+<p>{{ requests|length }} matching requests</p>
+<div class="table-wrap"><table><thead><tr><th>Employee</th><th>Leave type</th><th>Dates</th><th>Days</th><th>Status</th><th>Reason</th></tr></thead><tbody>
+{% for item in requests %}<tr><td>{{ item.employee_name }}</td><td>{{ item.leave_type }}</td><td>{{ item.start_date }} – {{ item.end_date }}</td><td>{{ item.total_days }}</td><td>{{ item.status|title }}</td><td>{{ item.reason }}</td></tr>{% else %}<tr><td colspan="6">No matching requests.</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endblock %}

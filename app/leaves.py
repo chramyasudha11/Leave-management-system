@@ -6,11 +6,12 @@ from app.db import get_db
 leaves_bp = Blueprint("leaves", __name__)
 
 
-def business_days(start, end):
+def business_days(start, end, holidays=None):
+    holidays = holidays or set()
     days = 0
     current = start
     while current <= end:
-        if current.weekday() < 5:
+        if current.weekday() < 5 and current not in holidays:
             days += 1
         current = date.fromordinal(current.toordinal() + 1)
     return days
@@ -51,7 +52,9 @@ def create_request():
     if not leave_type_id or end < start or start < date.today() or not reason:
         flash("Check the leave type, future dates and reason.", "error")
         return redirect(url_for("leaves.list_requests"))
-    days = business_days(start, end)
+    holiday_rows = get_db().execute("SELECT holiday_date FROM holidays").fetchall()
+    holidays = {date.fromisoformat(row["holiday_date"]) for row in holiday_rows}
+    days = business_days(start, end, holidays)
     if days < 1:
         flash("The selected period must include at least one working day.", "error")
         return redirect(url_for("leaves.list_requests"))
@@ -72,7 +75,13 @@ def create_request():
     if days + used + pending > leave_type["annual_days"]:
         flash("The request exceeds your available leave balance.", "error")
         return redirect(url_for("leaves.list_requests"))
-    db.execute("INSERT INTO leave_requests(employee_id,leave_type_id,start_date,end_date,total_days,reason) VALUES(?,?,?,?,?,?)", (session["employee_id"], leave_type_id, start.isoformat(), end.isoformat(), days, reason))
+    cursor = db.execute("INSERT INTO leave_requests(employee_id,leave_type_id,start_date,end_date,total_days,reason) VALUES(?,?,?,?,?,?)", (session["employee_id"], leave_type_id, start.isoformat(), end.isoformat(), days, reason))
+    from app.audit import record_event
+    record_event(db, session["employee_id"], "leave_request_submitted", "leave_request", cursor.lastrowid, "Submitted for approval")
+    from app.notifications import add_notification
+    managers = db.execute("SELECT id FROM employees WHERE role IN ('manager','admin') AND is_active=1").fetchall()
+    for manager in managers:
+        add_notification(db, manager["id"], "New leave request", session.get("full_name", "An employee") + " submitted a leave request.", "/approvals")
     db.commit()
     flash("Your leave request has been submitted for approval.", "success")
     return redirect(url_for("leaves.list_requests"))

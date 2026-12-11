@@ -1,0 +1,34 @@
+from datetime import date
+from flask import Blueprint, flash, redirect, render_template, request, url_for
+from app.auth import role_required
+from app.db import get_db
+
+holidays_bp = Blueprint("holidays", __name__, url_prefix="/holidays")
+
+
+@holidays_bp.route("/", methods=("GET", "POST"))
+@role_required("admin")
+def manage_holidays():
+    db = get_db()
+    if request.method == "POST":
+        raw_date = request.form.get("holiday_date", "")
+        name = request.form.get("name", "").strip()
+        try:
+            holiday_date = date.fromisoformat(raw_date)
+        except ValueError:
+            holiday_date = None
+        if holiday_date is None or not name:
+            flash("Enter a valid date and holiday name.", "error")
+        else:
+            try:
+                db.execute("INSERT INTO holidays(holiday_date,name) VALUES(?,?)", (holiday_date.isoformat(), name))
+                db.commit()
+                flash("Company holiday added.", "success")
+            except Exception as error:
+                db.rollback()
+                if "UNIQUE" in str(error).upper():
+                    flash("A holiday already exists on that date.", "error")
+                else:
+                    raise
+    rows = db.execute("SELECT * FROM holidays ORDER BY holiday_date").fetchall()
+    return render_template("holidays/manage.html", holidays=rows)
