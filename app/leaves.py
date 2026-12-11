@@ -93,9 +93,14 @@ def create_request():
     from app.audit import record_event
     record_event(db, session["employee_id"], "leave_request_submitted", "leave_request", cursor.lastrowid, "Submitted for approval")
     from app.notifications import add_notification
-    managers = db.execute("SELECT id FROM employees WHERE role IN ('manager','admin') AND is_active=1").fetchall()
-    for manager in managers:
-        add_notification(db, manager["id"], "New leave request", session.get("full_name", "An employee") + " submitted a leave request.", "/approvals")
+    reviewers=db.execute(
+        "SELECT DISTINCT e.id FROM employees e WHERE e.is_active=1 AND e.role='admin' "
+        "UNION SELECT DISTINCT t.manager_id FROM team_members tm JOIN teams t ON t.id=tm.team_id JOIN employees e ON e.id=t.manager_id WHERE tm.employee_id=? AND e.is_active=1 "
+        "UNION SELECT DISTINCT d.delegate_id FROM approval_delegations d JOIN team_members tm ON tm.team_id IN (SELECT team_id FROM team_members WHERE employee_id=?) JOIN teams t ON t.id=tm.team_id AND t.manager_id=d.manager_id JOIN employees e ON e.id=d.delegate_id WHERE tm.employee_id=? AND e.is_active=1 AND date('now') BETWEEN d.starts_on AND d.ends_on",
+        (session["employee_id"],session["employee_id"],session["employee_id"])
+    ).fetchall()
+    for reviewer in reviewers:
+        add_notification(db,reviewer["id"],"New leave request",session.get("full_name","An employee")+" submitted a leave request.","/approvals")
     db.commit()
     flash("Your leave request has been submitted for approval.", "success")
     return redirect(url_for("leaves.list_requests"))
