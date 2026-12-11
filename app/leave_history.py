@@ -27,6 +27,11 @@ def request_history(request_id):
         "WHERE c.leave_request_id=? ORDER BY c.created_at ASC,c.id ASC",
         (request_id,)
     ).fetchall()
+    attachments=get_db().execute(
+        "SELECT id,original_name,content_type,file_size,created_at,uploaded_by FROM leave_request_attachments "
+        "WHERE leave_request_id=? ORDER BY created_at ASC,id ASC",
+        (request_id,)
+    ).fetchall()
     events=get_db().execute(
         "SELECT a.action,a.details,a.created_at,e.full_name AS actor_name "
         "FROM audit_logs a LEFT JOIN employees e ON e.id=a.actor_id "
@@ -34,7 +39,7 @@ def request_history(request_id):
         "ORDER BY a.created_at ASC,a.id ASC",
         (request_id,)
     ).fetchall()
-    return render_template("leaves/history.html",item=row,events=events,comments=comments)
+    return render_template("leaves/history.html",item=row,events=events,comments=comments,attachments=attachments)
 
 
 @history_bp.get("/my-history.csv")

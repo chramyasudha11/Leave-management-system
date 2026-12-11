@@ -1,4 +1,5 @@
 import click
+import os
 from flask import Flask, redirect, render_template, session, url_for
 from werkzeug.security import generate_password_hash
 from config import Config
@@ -34,15 +35,18 @@ from app.targeted_blackouts import targeted_blackouts_bp
 from app.cancellation_requests import cancellation_requests_bp
 from app.leave_comments import leave_comments_bp
 from app.workweek import workweek_bp
+from app.attachments import attachments_bp
 
 
 def create_app(test_config=None):
     app = Flask(__name__)
     app.config.from_object(Config)
+    app.config.setdefault("LEAVE_UPLOAD_FOLDER", os.path.join(app.instance_path, "leave_uploads"))
+    app.config.setdefault("MAX_CONTENT_LENGTH", 5 * 1024 * 1024)
     if test_config:
         app.config.update(test_config)
     init_db_app(app)
-    for blueprint in (auth_bp, leaves_bp, approvals_bp, dashboard_bp, admin_bp, profile_bp, cancellations_bp, manager_dashboard_bp, notifications_bp, holidays_bp, audit_bp, reports_bp, teams_bp, delegations_bp, calendar_bp, leave_edits_bp, bulk_approvals_bp, leave_policy_status_bp, analytics_bp, blackouts_bp, history_bp, withdraw_bp, team_calendar_bp, balances_bp, balance_overview_bp, cancellation_requests_bp, carry_forward_bp, escalations_bp, targeted_blackouts_bp, leave_comments_bp, workweek_bp):
+    for blueprint in (auth_bp, leaves_bp, approvals_bp, dashboard_bp, admin_bp, profile_bp, cancellations_bp, manager_dashboard_bp, notifications_bp, holidays_bp, audit_bp, reports_bp, teams_bp, delegations_bp, calendar_bp, leave_edits_bp, bulk_approvals_bp, leave_policy_status_bp, analytics_bp, blackouts_bp, history_bp, withdraw_bp, team_calendar_bp, balances_bp, balance_overview_bp, cancellation_requests_bp, carry_forward_bp, escalations_bp, targeted_blackouts_bp, leave_comments_bp, workweek_bp, attachments_bp):
         app.register_blueprint(blueprint)
 
     @app.cli.command("create-admin")
