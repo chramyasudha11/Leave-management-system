@@ -24,7 +24,10 @@ def login(client, employee_id, role):
 
 
 def submit_request(client, start_offset=15):
-    start = (date.today() + timedelta(days=start_offset)).isoformat()
+    start_date = date.today() + timedelta(days=start_offset)
+    while start_date.weekday() >= 5:
+        start_date += timedelta(days=1)
+    start = start_date.isoformat()
     return client.post(
         "/leaves/request",
         data={
