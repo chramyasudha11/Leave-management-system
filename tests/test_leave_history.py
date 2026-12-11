@@ -19,3 +19,32 @@ def test_employee_can_view_own_leave_decision_history(tmp_path):
     assert client.get("/leaves/1/history").status_code==200
     with client.session_transaction() as s: s["employee_id"]=2
     assert client.get("/leaves/1/history").status_code==404
+
+
+
+def test_employee_can_export_only_own_leave_history(tmp_path):
+    app=create_app({"TESTING":True,"SECRET_KEY":"test","DATABASE":str(tmp_path/"history-export.db")})
+    with app.app_context():
+        init_db()
+        db=get_db()
+        db.execute("INSERT INTO employees(full_name,email,password_hash) VALUES('Worker','w@example.com','hash')")
+        db.execute("INSERT INTO employees(full_name,email,password_hash) VALUES('Other','o@example.com','hash')")
+        db.execute("INSERT INTO leave_types(name,annual_days) VALUES('Annual',20)")
+        db.execute("INSERT INTO leave_requests(employee_id,leave_type_id,start_date,end_date,total_days,reason,status) VALUES(1,1,'2099-01-05','2099-01-05',1,'My trip','approved')")
+        db.execute("INSERT INTO leave_requests(employee_id,leave_type_id,start_date,end_date,total_days,reason,status) VALUES(2,1,'2099-02-05','2099-02-05',1,'Private trip','pending')")
+        db.commit()
+    client=app.test_client()
+    with client.session_transaction() as s: s.update(employee_id=1,role="employee")
+    response=client.get("/leaves/my-history.csv")
+    assert response.status_code==200
+    assert "text/csv" in response.headers["Content-Type"]
+    assert b"My trip" in response.data
+    assert b"Private trip" not in response.data
+    assert "attachment" in response.headers["Content-Disposition"]
+
+
+def test_leave_history_export_requires_login(tmp_path):
+    app=create_app({"TESTING":True,"SECRET_KEY":"test","DATABASE":str(tmp_path/"history-export-auth.db")})
+    with app.app_context(): init_db()
+    response=app.test_client().get("/leaves/my-history.csv")
+    assert response.status_code==302
