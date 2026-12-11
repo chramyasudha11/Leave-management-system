@@ -58,3 +58,20 @@ def delete_notification(notification_id):
     else:
         flash("Notification was not found.", "warning")
     return redirect(url_for("notifications.inbox"))
+
+
+
+@notifications_bp.post("/<int:notification_id>/unread")
+@login_required
+def mark_unread(notification_id):
+    db=get_db()
+    cursor=db.execute(
+        "UPDATE notifications SET is_read=0 WHERE id=? AND employee_id=?",
+        (notification_id,session["employee_id"])
+    )
+    db.commit()
+    if cursor.rowcount:
+        flash("Notification marked as unread.","success")
+    else:
+        flash("Notification was not found.","warning")
+    return redirect(url_for("notifications.inbox"))
