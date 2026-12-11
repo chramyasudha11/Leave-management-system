@@ -71,16 +71,50 @@ def cancellation_approval_queue():
             "WHERE delegate_id=? AND date('now') BETWEEN starts_on AND ends_on))"
         )
         params.extend([session["employee_id"], session["employee_id"]])
+    search = request.args.get("q", "").strip()[:100]
+    from_date = request.args.get("from_date", "").strip()
+    to_date = request.args.get("to_date", "").strip()
+    sort = request.args.get("sort", "oldest").strip()
+    if sort not in {"oldest", "newest"}:
+        sort = "oldest"
+    try:
+        start_value = date.fromisoformat(from_date) if from_date else None
+        end_value = date.fromisoformat(to_date) if to_date else None
+    except ValueError:
+        start_value = end_value = None
+        from_date = to_date = ""
+        flash("Enter valid dates for the cancellation request filter.", "warning")
+    if start_value and end_value and start_value > end_value:
+        start_value, end_value = end_value, start_value
+        from_date, to_date = start_value.isoformat(), end_value.isoformat()
+        flash("The date range was reordered.", "warning")
+    if search:
+        clauses.append("(e.full_name LIKE ? OR e.email LIKE ?)")
+        params.extend(["%" + search + "%", "%" + search + "%"])
+    if from_date:
+        clauses.append("date(cr.created_at)>=date(?)")
+        params.append(from_date)
+    if to_date:
+        clauses.append("date(cr.created_at)<=date(?)")
+        params.append(to_date)
+    where = " WHERE " + " AND ".join(clauses)
+    joins = (" FROM leave_cancellation_requests cr JOIN leave_requests lr ON lr.id=cr.leave_request_id "
+             "JOIN employees e ON e.id=cr.employee_id JOIN leave_types lt ON lt.id=lr.leave_type_id")
+    total = db.execute("SELECT COUNT(*)" + joins + where, params).fetchone()[0]
+    per_page = 15
+    pages = max(1, (total + per_page - 1) // per_page)
+    page = max(1, min(request.args.get("page", 1, type=int), pages))
+    direction = "DESC" if sort == "newest" else "ASC"
     rows = db.execute(
         "SELECT cr.id AS cancellation_id, cr.reason AS cancellation_reason, cr.created_at AS requested_at, "
         "lr.id AS leave_id, lr.start_date, lr.end_date, lr.total_days, lr.reason AS leave_reason, "
-        "e.full_name AS employee_name, lt.name AS leave_type "
-        "FROM leave_cancellation_requests cr JOIN leave_requests lr ON lr.id=cr.leave_request_id "
-        "JOIN employees e ON e.id=cr.employee_id JOIN leave_types lt ON lt.id=lr.leave_type_id "
-        "WHERE " + " AND ".join(clauses) + " ORDER BY cr.created_at, cr.id",
-        params,
+        "e.full_name AS employee_name, e.email, lt.name AS leave_type" + joins + where +
+        " ORDER BY cr.created_at " + direction + ", cr.id " + direction + " LIMIT ? OFFSET ?",
+        params + [per_page, (page - 1) * per_page],
     ).fetchall()
-    return render_template("approvals/cancellations.html", requests=rows)
+    return render_template("approvals/cancellations.html", requests=rows, total=total,
+                           page=page, pages=pages, search=search, from_date=from_date,
+                           to_date=to_date, sort=sort)
 
 
 @cancellation_requests_bp.post("/cancellation-approvals/<int:cancellation_id>")
