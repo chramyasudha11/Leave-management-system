@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 from app.auth import login_required
 from app.db import get_db
@@ -33,11 +33,15 @@ def edit_request(request_id):
             holidays={date.fromisoformat(r["holiday_date"]) for r in db.execute("SELECT holiday_date FROM holidays").fetchall()}
             days=business_days(start,end,holidays)
             policy=db.execute("SELECT annual_days FROM leave_types WHERE id=? AND is_active=1",(leave_type_id,)).fetchone()
+            rules=db.execute("SELECT minimum_notice_days,maximum_advance_days FROM leave_type_request_rules WHERE leave_type_id=?",(leave_type_id,)).fetchone()
+            minimum_notice=rules["minimum_notice_days"] if rules else 0
+            maximum_advance=rules["maximum_advance_days"] if rules else 3650
+            outside_notice = start < date.today() + timedelta(days=minimum_notice) or start > date.today() + timedelta(days=maximum_advance)
             overlap=db.execute("SELECT 1 FROM leave_requests WHERE employee_id=? AND id<>? AND status IN ('pending','approved') AND NOT(end_date<? OR start_date>?)",(session["employee_id"],request_id,start.isoformat(),end.isoformat())).fetchone()
             used=db.execute("SELECT COALESCE(SUM(total_days),0) FROM leave_requests WHERE employee_id=? AND leave_type_id=? AND status='approved'",(session["employee_id"],leave_type_id)).fetchone()[0]
             pending=db.execute("SELECT COALESCE(SUM(total_days),0) FROM leave_requests WHERE employee_id=? AND leave_type_id=? AND status='pending' AND id<>?",(session["employee_id"],leave_type_id,request_id)).fetchone()[0]
-            if days<1 or not policy or overlap or days+used+pending>policy["annual_days"]:
-                flash("The updated request conflicts with another leave or exceeds its allowance.","error")
+            if days<1 or not policy or outside_notice or overlap or days+used+pending>policy["annual_days"]:
+                flash("The updated request conflicts with another leave, violates the policy notice window, or exceeds its allowance.","error")
             else:
                 cursor=db.execute("UPDATE leave_requests SET leave_type_id=?,start_date=?,end_date=?,total_days=?,reason=? WHERE id=? AND employee_id=? AND status='pending'",(leave_type_id,start.isoformat(),end.isoformat(),days,reason,request_id,session["employee_id"]))
                 if cursor.rowcount:

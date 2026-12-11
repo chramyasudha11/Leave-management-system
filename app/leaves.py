@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 from app.auth import login_required, role_required
 from app.db import get_db
@@ -93,6 +93,18 @@ def create_request():
     if days < minimum or days > maximum:
         flash("This leave type requires between " + str(minimum) + " and " + str(maximum) + " working days per request.", "error")
         return redirect(url_for("leaves.list_requests"))
+    request_rules = db.execute(
+        "SELECT minimum_notice_days,maximum_advance_days FROM leave_type_request_rules WHERE leave_type_id=?",
+        (leave_type_id,),
+    ).fetchone()
+    minimum_notice = request_rules["minimum_notice_days"] if request_rules else 0
+    maximum_advance = request_rules["maximum_advance_days"] if request_rules else 3650
+    if start < date.today() + timedelta(days=minimum_notice):
+        flash("This leave type requires at least " + str(minimum_notice) + " calendar days of advance notice.", "error")
+        return redirect(url_for("leaves.list_requests"))
+    if start > date.today() + timedelta(days=maximum_advance):
+        flash("This leave type can only be requested up to " + str(maximum_advance) + " days in advance.", "error")
+        return redirect(url_for("leaves.list_requests"))
     blackout = db.execute("SELECT name FROM leave_blackout_periods WHERE NOT(end_date < ? OR start_date > ?) LIMIT 1", (start.isoformat(), end.isoformat())).fetchone()
     if blackout:
         flash("The selected dates overlap a leave blackout period: " + blackout["name"], "error")
@@ -143,11 +155,14 @@ def manage_leave_types():
                 cursor = db.execute("INSERT INTO leave_types(name,annual_days,description) VALUES(?,?,?)", (name, annual_days, description))
                 min_days = request.form.get("min_days", 1, type=int)
                 max_days = request.form.get("max_days", 365, type=int)
-                if min_days < 1 or max_days < min_days:
+                notice_days = request.form.get("minimum_notice_days", 0, type=int)
+                advance_days = request.form.get("maximum_advance_days", 3650, type=int)
+                if min_days < 1 or max_days < min_days or notice_days is None or notice_days < 0 or notice_days > 365 or advance_days is None or advance_days < 1 or advance_days > 3650:
                     db.rollback()
                     flash("Enter valid minimum and maximum request durations.", "error")
                     return redirect(url_for("leaves.manage_leave_types"))
                 db.execute("INSERT INTO leave_type_limits(leave_type_id,min_days,max_days) VALUES(?,?,?)", (cursor.lastrowid,min_days,max_days))
+                db.execute("INSERT INTO leave_type_request_rules(leave_type_id,minimum_notice_days,maximum_advance_days) VALUES(?,?,?)", (cursor.lastrowid,notice_days,advance_days))
                 db.commit()
                 flash("Leave type created.", "success")
             except Exception as error:
@@ -156,7 +171,7 @@ def manage_leave_types():
                     flash("That leave type already exists.", "error")
                 else:
                     raise
-    leave_types = db.execute("SELECT lt.*,COALESCE(lim.min_days,1) AS min_days,COALESCE(lim.max_days,365) AS max_days FROM leave_types lt LEFT JOIN leave_type_limits lim ON lim.leave_type_id=lt.id ORDER BY lt.name").fetchall()
+    leave_types = db.execute("SELECT lt.*,COALESCE(lim.min_days,1) AS min_days,COALESCE(lim.max_days,365) AS max_days,COALESCE(r.minimum_notice_days,0) AS minimum_notice_days,COALESCE(r.maximum_advance_days,3650) AS maximum_advance_days FROM leave_types lt LEFT JOIN leave_type_limits lim ON lim.leave_type_id=lt.id LEFT JOIN leave_type_request_rules r ON r.leave_type_id=lt.id ORDER BY lt.name").fetchall()
     return render_template("leaves/types.html", leave_types=leave_types)
 
 
@@ -170,15 +185,18 @@ def edit_leave_type(type_id):
     annual_days=request.form.get("annual_days",type=int)
     min_days=request.form.get("min_days",type=int)
     max_days=request.form.get("max_days",type=int)
+    notice_days=request.form.get("minimum_notice_days",0,type=int)
+    advance_days=request.form.get("maximum_advance_days",3650,type=int)
     existing=db.execute("SELECT id FROM leave_types WHERE id=?",(type_id,)).fetchone()
     if not existing:
         flash("Leave type not found.","error")
-    elif not name or annual_days is None or annual_days<0 or min_days is None or max_days is None or min_days<1 or max_days<min_days:
+    elif not name or annual_days is None or annual_days<0 or min_days is None or max_days is None or min_days<1 or max_days<min_days or notice_days is None or notice_days<0 or notice_days>365 or advance_days is None or advance_days<1 or advance_days>3650:
         flash("Enter a name, non-negative annual allowance and valid duration limits.","error")
     else:
         try:
             db.execute("UPDATE leave_types SET name=?,description=?,annual_days=? WHERE id=?",(name,description,annual_days,type_id))
             db.execute("INSERT INTO leave_type_limits(leave_type_id,min_days,max_days) VALUES(?,?,?) ON CONFLICT(leave_type_id) DO UPDATE SET min_days=excluded.min_days,max_days=excluded.max_days",(type_id,min_days,max_days))
+            db.execute("INSERT INTO leave_type_request_rules(leave_type_id,minimum_notice_days,maximum_advance_days) VALUES(?,?,?) ON CONFLICT(leave_type_id) DO UPDATE SET minimum_notice_days=excluded.minimum_notice_days,maximum_advance_days=excluded.maximum_advance_days",(type_id,notice_days,advance_days))
             from app.audit import record_event
             record_event(db,session["employee_id"],"leave_policy_updated","leave_type",type_id,"Updated "+name+" policy")
             db.commit()
