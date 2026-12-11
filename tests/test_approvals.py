@@ -31,7 +31,7 @@ def test_manager_can_approve_pending_request(tmp_path):
 
 def test_manager_cannot_review_same_request_twice(tmp_path):
     client = setup_manager_client(tmp_path)
-    client.post("/approvals/1", data={"decision":"rejected"})
+    client.post("/approvals/1", data={"decision":"rejected", "manager_comment":"Insufficient coverage"})
     response = client.post("/approvals/1", data={"decision":"approved"}, follow_redirects=True)
     assert b"no longer pending" in response.data
 
