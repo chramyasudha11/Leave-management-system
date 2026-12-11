@@ -3,6 +3,7 @@ import io
 from flask import Blueprint, abort, make_response, render_template, session
 from app.auth import login_required
 from app.db import get_db
+from app.approvals import can_review_employee
 
 history_bp=Blueprint("leave_history",__name__,url_prefix="/leaves")
 
@@ -13,11 +14,19 @@ def request_history(request_id):
     row=get_db().execute(
         "SELECT lr.*,lt.name AS leave_type,e.full_name AS reviewer_name "
         "FROM leave_requests lr JOIN leave_types lt ON lt.id=lr.leave_type_id "
-        "LEFT JOIN employees e ON e.id=lr.reviewed_by WHERE lr.id=? AND lr.employee_id=?",
-        (request_id,session["employee_id"])
+        "LEFT JOIN employees e ON e.id=lr.reviewed_by WHERE lr.id=?",
+        (request_id,)
     ).fetchone()
     if row is None:
         abort(404)
+    if row["employee_id"] != session["employee_id"] and not can_review_employee(get_db(), row["employee_id"]):
+        abort(403)
+    comments=get_db().execute(
+        "SELECT c.body,c.created_at,e.full_name AS author_name,c.author_id "
+        "FROM leave_request_comments c LEFT JOIN employees e ON e.id=c.author_id "
+        "WHERE c.leave_request_id=? ORDER BY c.created_at ASC,c.id ASC",
+        (request_id,)
+    ).fetchall()
     events=get_db().execute(
         "SELECT a.action,a.details,a.created_at,e.full_name AS actor_name "
         "FROM audit_logs a LEFT JOIN employees e ON e.id=a.actor_id "
@@ -25,7 +34,7 @@ def request_history(request_id):
         "ORDER BY a.created_at ASC,a.id ASC",
         (request_id,)
     ).fetchall()
-    return render_template("leaves/history.html",item=row,events=events)
+    return render_template("leaves/history.html",item=row,events=events,comments=comments)
 
 
 @history_bp.get("/my-history.csv")

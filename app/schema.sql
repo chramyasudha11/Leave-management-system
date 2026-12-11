@@ -161,3 +161,13 @@ CREATE TABLE IF NOT EXISTS leave_blackout_rules (
  CHECK(length(trim(name)) > 0)
 );
 CREATE INDEX IF NOT EXISTS idx_targeted_blackout_dates ON leave_blackout_rules(start_date,end_date,leave_type_id,team_id);
+
+
+CREATE TABLE IF NOT EXISTS leave_request_comments (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ leave_request_id INTEGER NOT NULL REFERENCES leave_requests(id) ON DELETE CASCADE,
+ author_id INTEGER REFERENCES employees(id) ON DELETE SET NULL,
+ body TEXT NOT NULL CHECK(length(trim(body)) BETWEEN 1 AND 1000),
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_leave_request_comments ON leave_request_comments(leave_request_id,created_at,id);
