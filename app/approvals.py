@@ -24,6 +24,10 @@ def approval_queue():
     leave_type=request.args.get("leave_type","").strip()
     from_date=request.args.get("from_date","").strip()
     to_date=request.args.get("to_date","").strip()
+    sort=request.args.get("sort","oldest").strip()
+    order_by={"oldest":"lr.created_at ASC, lr.id ASC","newest":"lr.created_at DESC, lr.id DESC","soonest":"lr.start_date ASC, lr.id ASC","latest":"lr.start_date DESC, lr.id DESC"}.get(sort,"lr.created_at ASC, lr.id ASC")
+    if sort not in {"oldest","newest","soonest","latest"}:
+        sort="oldest"
     clauses=["lr.status='pending'"]
     params=[]
     if search:
@@ -53,9 +57,9 @@ def approval_queue():
     per_page=20
     pages=max(1,(total+per_page-1)//per_page)
     page=max(1,min(request.args.get("page",1,type=int),pages))
-    rows=db.execute("SELECT lr.*,e.full_name AS employee_name,e.email,lt.name AS leave_type FROM leave_requests lr JOIN employees e ON e.id=lr.employee_id JOIN leave_types lt ON lt.id=lr.leave_type_id"+where+" ORDER BY lr.created_at ASC LIMIT ? OFFSET ?",params+[per_page,(page-1)*per_page]).fetchall()
+    rows=db.execute("SELECT lr.*,e.full_name AS employee_name,e.email,lt.name AS leave_type FROM leave_requests lr JOIN employees e ON e.id=lr.employee_id JOIN leave_types lt ON lt.id=lr.leave_type_id"+where+" ORDER BY "+order_by+" LIMIT ? OFFSET ?",params+[per_page,(page-1)*per_page]).fetchall()
     leave_types=db.execute("SELECT id,name FROM leave_types ORDER BY name").fetchall()
-    return render_template("approvals/queue.html",requests=rows,leave_types=leave_types,page=page,pages=pages,total=total)
+    return render_template("approvals/queue.html",requests=rows,leave_types=leave_types,page=page,pages=pages,total=total,sort=sort)
 
 
 @approvals_bp.post("/approvals/<int:request_id>")
