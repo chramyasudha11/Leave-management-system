@@ -38,11 +38,11 @@ def test_manager_can_search_cancellation_queue_and_keep_filter_state(tmp_path):
     client = app.test_client()
     with client.session_transaction() as session:
         session.update(employee_id=1, role="manager")
-    response = client.get("/cancellation-approvals?q=Asha")
+    assert b"value=\"Asha\"" in response.data
     assert response.status_code == 200
     assert b"Asha Rao" in response.data
     assert b"Bala Das" not in response.data
-    assert b"q=Asha" in response.data
+    assert b"value=\"Asha\"" in response.data
 
 
 def test_cancellation_queue_date_filter_and_sort_are_applied(tmp_path):
@@ -70,7 +70,7 @@ def test_cancellation_queue_does_not_expose_another_team(tmp_path):
             "INSERT INTO leave_requests(employee_id,leave_type_id,start_date,end_date,total_days,reason,status) VALUES(5,1,?,?,1,'Original','approved')",
             (start, start),
         )
-        db.execute("INSERT INTO leave_cancellation_requests(leave_request_id,employee_id,reason) VALUES(5,5,'Private request')")
+        db.execute("INSERT INTO leave_cancellation_requests(leave_request_id,employee_id,reason) VALUES(?,?,?)", (cursor.lastrowid,5,"Private request"))
         db.commit()
     client = app.test_client()
     with client.session_transaction() as session:
