@@ -42,6 +42,9 @@ def review_request(request_id):
     comment=request.form.get("manager_comment","").strip()
     if decision not in ("approved","rejected"):
         abort(400)
+    if decision == "rejected" and not comment:
+        flash("Add a comment explaining why this request is being rejected.","error")
+        return redirect(url_for("approvals.approval_queue"))
     db=get_db()
     owner=db.execute("SELECT employee_id FROM leave_requests WHERE id=? AND status='pending'",(request_id,)).fetchone()
     if owner and not can_review_employee(db,owner["employee_id"]):
