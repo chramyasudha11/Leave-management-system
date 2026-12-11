@@ -35,7 +35,7 @@ def test_employee_can_change_password_with_current_password(tmp_path):
 
 def test_password_change_rejects_mismatched_confirmation(tmp_path):
     app, client = profile_client(tmp_path)
-    client.post("/profile/password", data={"current_password": "oldpassword", "new_password": "Newpassword123", "confirm_password": "Different123"})
+    client.post("/profile/password", data={"current_password": "Oldpassword1", "new_password": "Newpassword123", "confirm_password": "Different123"})
     with app.app_context():
         hashed = get_db().execute("SELECT password_hash FROM employees").fetchone()[0]
         assert check_password_hash(hashed, "Oldpassword1")
