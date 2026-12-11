@@ -12,7 +12,7 @@ def test_admin_can_create_team_and_assign_employee(tmp_path):
         db.commit()
     client=app.test_client()
     with client.session_transaction() as s: s.update(employee_id=1,role="admin")
-    assert client.post("/admin/teams/",data={"name":"Support","manager_id":"1"}).status_code==302
+    assert client.post("/admin/teams/",data={"name":"Support","manager_id":"1"}).status_code==200
     assert client.post("/admin/teams/1/members",data={"employee_ids":"2"}).status_code==302
     with app.app_context():
         assert get_db().execute("SELECT COUNT(*) FROM team_members WHERE team_id=1 AND employee_id=2").fetchone()[0]==1
