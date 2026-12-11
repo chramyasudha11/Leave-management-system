@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS leave_requests (
     end_date TEXT NOT NULL,
     total_days INTEGER NOT NULL CHECK (total_days > 0),
     reason TEXT NOT NULL,
+    resubmitted_from_id INTEGER REFERENCES leave_requests(id) ON DELETE SET NULL,
     status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected', 'cancelled')),
     manager_comment TEXT DEFAULT '',
     reviewed_by INTEGER REFERENCES employees(id),

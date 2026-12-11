@@ -51,6 +51,15 @@ def list_requests():
         params + [per_page, (page - 1) * per_page],
     ).fetchall()
     leave_types = db.execute("SELECT * FROM leave_types WHERE is_active = 1 ORDER BY name").fetchall()
+    resubmit_source = None
+    resubmit_id = request.args.get("resubmit", type=int)
+    if resubmit_id:
+        resubmit_source = db.execute(
+            "SELECT id,leave_type_id,reason FROM leave_requests WHERE id=? AND employee_id=? AND status='rejected'",
+            (resubmit_id, session["employee_id"]),
+        ).fetchone()
+        if resubmit_source is None:
+            flash("Only your own rejected requests can be resubmitted.", "warning")
     balance_year=date.today().year
     balances = db.execute(
         "SELECT lt.id,lt.name,lt.annual_days+COALESCE((SELECT SUM(a.adjustment_days) FROM leave_balance_adjustments a WHERE a.employee_id=? AND a.leave_type_id=lt.id AND a.balance_year=?),0) AS annual_days,"
@@ -59,7 +68,7 @@ def list_requests():
         "FROM leave_types lt LEFT JOIN leave_requests lr ON lr.leave_type_id=lt.id AND lr.employee_id=? "
         "GROUP BY lt.id ORDER BY lt.name",(session["employee_id"],balance_year,str(balance_year),str(balance_year),session["employee_id"])
     ).fetchall()
-    return render_template("leaves/list.html", requests=requests, leave_types=leave_types, balances=balances, current_date=date.today().isoformat(), page=page, pages=pages, total=total, status_filter=status_filter, year_filter=year_filter, sort=sort)
+    return render_template("leaves/list.html", requests=requests, leave_types=leave_types, balances=balances, current_date=date.today().isoformat(), page=page, pages=pages, total=total, status_filter=status_filter, year_filter=year_filter, sort=sort, resubmit_source=resubmit_source)
 
 
 @leaves_bp.post("/leaves/request")
@@ -69,6 +78,7 @@ def create_request():
     start_raw = request.form.get("start_date", "")
     end_raw = request.form.get("end_date", "")
     reason = request.form.get("reason", "").strip()
+    source_request_id = request.form.get("source_request_id", type=int)
     try:
         start = date.fromisoformat(start_raw)
         end = date.fromisoformat(end_raw)
@@ -135,9 +145,22 @@ def create_request():
     if days + used + pending > leave_type["annual_days"] + adjustment:
         flash("The request exceeds your available leave balance.", "error")
         return redirect(url_for("leaves.list_requests"))
-    cursor = db.execute("INSERT INTO leave_requests(employee_id,leave_type_id,start_date,end_date,total_days,reason) VALUES(?,?,?,?,?,?)", (session["employee_id"], leave_type_id, start.isoformat(), end.isoformat(), days, reason))
+    if source_request_id:
+        source = db.execute(
+            "SELECT id FROM leave_requests WHERE id=? AND employee_id=? AND status='rejected'",
+            (source_request_id, session["employee_id"]),
+        ).fetchone()
+        if source is None:
+            flash("The original rejected request is not available for resubmission.", "error")
+            return redirect(url_for("leaves.list_requests"))
+    cursor = db.execute(
+        "INSERT INTO leave_requests(employee_id,leave_type_id,start_date,end_date,total_days,reason,resubmitted_from_id) "
+        "VALUES(?,?,?,?,?,?,?)",
+        (session["employee_id"], leave_type_id, start.isoformat(), end.isoformat(), days, reason, source_request_id),
+    )
     from app.audit import record_event
-    record_event(db, session["employee_id"], "leave_request_submitted", "leave_request", cursor.lastrowid, "Submitted for approval")
+    detail = "Resubmitted from rejected request #" + str(source_request_id) if source_request_id else "Submitted for approval"
+    record_event(db, session["employee_id"], "leave_request_resubmitted" if source_request_id else "leave_request_submitted", "leave_request", cursor.lastrowid, detail)
     from app.notifications import add_notification
     reviewers=db.execute(
         "SELECT DISTINCT e.id FROM employees e WHERE e.is_active=1 AND e.role='admin' "
