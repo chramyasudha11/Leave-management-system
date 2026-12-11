@@ -186,3 +186,11 @@ CREATE TABLE IF NOT EXISTS company_working_days (
  updated_by INTEGER REFERENCES employees(id),
  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+
+CREATE TABLE IF NOT EXISTS team_approval_sla (
+ team_id INTEGER PRIMARY KEY REFERENCES teams(id) ON DELETE CASCADE,
+ max_wait_days INTEGER NOT NULL CHECK(max_wait_days BETWEEN 1 AND 30),
+ updated_by INTEGER REFERENCES employees(id),
+ updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

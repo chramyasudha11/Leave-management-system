@@ -13,15 +13,23 @@ def escalate_overdue_request(request_id):
     item = db.execute(
         "SELECT lr.id,lr.employee_id,lr.created_at,e.full_name AS employee_name "
         "FROM leave_requests lr JOIN employees e ON e.id=lr.employee_id "
-        "WHERE lr.id=? AND lr.status='pending' "
-        "AND julianday('now')-julianday(lr.created_at)>=3",
+        "WHERE lr.id=? AND lr.status='pending'",
         (request_id,),
     ).fetchone()
     if item is None:
-        flash("Only pending requests waiting at least three days can be escalated.", "warning")
+        flash("Only pending requests can be escalated.", "warning")
         return redirect(url_for("approvals.approval_queue"))
     if not can_review_employee(db, item["employee_id"]):
         abort(403)
+    policy = db.execute(
+        "SELECT COALESCE(MIN(COALESCE(s.max_wait_days,3)),3) FROM team_members tm "
+        "LEFT JOIN team_approval_sla s ON s.team_id=tm.team_id WHERE tm.employee_id=?",
+        (item["employee_id"],),
+    ).fetchone()[0]
+    elapsed = db.execute("SELECT julianday('now')-julianday(?)", (item["created_at"],)).fetchone()[0] or 0
+    if elapsed < policy:
+        flash("This request can be escalated after " + str(policy) + " days under the team's response target.", "warning")
+        return redirect(url_for("approvals.approval_queue"))
     existing = db.execute(
         "SELECT id FROM leave_escalations WHERE leave_request_id=?",
         (request_id,),
@@ -46,7 +54,7 @@ def escalate_overdue_request(request_id):
     from app.audit import record_event
     record_event(
         db, session["employee_id"], "leave_request_escalated",
-        "leave_request", request_id, "Escalated after at least three days pending",
+        "leave_request", request_id, "Escalated after " + str(policy) + " day(s) pending",
     )
     db.commit()
     flash("The overdue request was escalated to administrators.", "success")
