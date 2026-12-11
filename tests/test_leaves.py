@@ -32,3 +32,41 @@ def test_overlapping_request_is_blocked(tmp_path):
     client.post("/leaves/request", data=data)
     response = client.post("/leaves/request", data={**data, "reason": "Another reason"}, follow_redirects=True)
     assert b"overlaps an existing" in response.data
+
+
+
+def test_employee_leave_history_filters_by_status_and_year(tmp_path):
+    app=create_app({"TESTING":True,"SECRET_KEY":"test","DATABASE":str(tmp_path/"leave-filters.db")})
+    with app.app_context():
+        init_db()
+        db=get_db()
+        db.execute("INSERT INTO employees(full_name,email,password_hash) VALUES('Worker','w@example.com','hash')")
+        db.execute("INSERT INTO leave_types(name,annual_days) VALUES('Annual',20)")
+        db.execute("INSERT INTO leave_requests(employee_id,leave_type_id,start_date,end_date,total_days,reason,status) VALUES(1,1,'2026-01-05','2026-01-05',1,'Approved trip','approved')")
+        db.execute("INSERT INTO leave_requests(employee_id,leave_type_id,start_date,end_date,total_days,reason,status) VALUES(1,1,'2025-02-05','2025-02-05',1,'Pending trip','pending')")
+        db.commit()
+    client=app.test_client()
+    with client.session_transaction() as s: s.update(employee_id=1,role="employee")
+    response=client.get("/leaves?status=approved&year=2026")
+    assert response.status_code==200
+    assert b"Approved trip" in response.data
+    assert b"Pending trip" not in response.data
+
+
+def test_employee_leave_history_is_paginated(tmp_path):
+    app=create_app({"TESTING":True,"SECRET_KEY":"test","DATABASE":str(tmp_path/"leave-pages.db")})
+    with app.app_context():
+        init_db()
+        db=get_db()
+        db.execute("INSERT INTO employees(full_name,email,password_hash) VALUES('Worker','w@example.com','hash')")
+        db.execute("INSERT INTO leave_types(name,annual_days) VALUES('Annual',20)")
+        for day in range(1,14):
+            db.execute("INSERT INTO leave_requests(employee_id,leave_type_id,start_date,end_date,total_days,reason,status) VALUES(1,1,?,?,1,?,'approved')",(f"2099-01-{day:02d}",f"2099-01-{day:02d}",f"Trip {day}"))
+        db.commit()
+    client=app.test_client()
+    with client.session_transaction() as s: s.update(employee_id=1,role="employee")
+    first=client.get("/leaves")
+    second=client.get("/leaves?page=2")
+    assert b"Showing 10 of 13 requests" in first.data
+    assert b"Page 2 of 2" in second.data
+    assert b"Trip 13" in second.data

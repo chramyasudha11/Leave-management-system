@@ -21,11 +21,28 @@ def business_days(start, end, holidays=None):
 @login_required
 def list_requests():
     db = get_db()
+    status_filter = request.args.get("status", "").strip().lower()
+    year_filter = request.args.get("year", "").strip()
+    clauses = ["lr.employee_id = ?"]
+    params = [session["employee_id"]]
+    if status_filter in {"pending", "approved", "rejected", "cancelled"}:
+        clauses.append("lr.status = ?")
+        params.append(status_filter)
+    if year_filter.isdigit() and len(year_filter) == 4:
+        clauses.append("substr(lr.start_date, 1, 4) = ?")
+        params.append(year_filter)
+    where = " WHERE " + " AND ".join(clauses)
+    total = db.execute(
+        "SELECT COUNT(*) FROM leave_requests lr" + where, params
+    ).fetchone()[0]
+    per_page = 10
+    pages = max(1, (total + per_page - 1) // per_page)
+    page = max(1, min(request.args.get("page", 1, type=int), pages))
     requests = db.execute(
         "SELECT lr.*, lt.name AS leave_type FROM leave_requests lr "
-        "JOIN leave_types lt ON lt.id = lr.leave_type_id "
-        "WHERE lr.employee_id = ? ORDER BY lr.created_at DESC",
-        (session["employee_id"],),
+        "JOIN leave_types lt ON lt.id = lr.leave_type_id" + where +
+        " ORDER BY lr.created_at DESC, lr.id DESC LIMIT ? OFFSET ?",
+        params + [per_page, (page - 1) * per_page],
     ).fetchall()
     leave_types = db.execute("SELECT * FROM leave_types WHERE is_active = 1 ORDER BY name").fetchall()
     balance_year=date.today().year
@@ -35,7 +52,7 @@ def list_requests():
         "FROM leave_types lt LEFT JOIN leave_requests lr ON lr.leave_type_id=lt.id AND lr.employee_id=? "
         "GROUP BY lt.id ORDER BY lt.name",(session["employee_id"],balance_year,str(balance_year),session["employee_id"])
     ).fetchall()
-    return render_template("leaves/list.html", requests=requests, leave_types=leave_types, balances=balances, current_date=date.today().isoformat())
+    return render_template("leaves/list.html", requests=requests, leave_types=leave_types, balances=balances, current_date=date.today().isoformat(), page=page, pages=pages, total=total, status_filter=status_filter, year_filter=year_filter)
 
 
 @leaves_bp.post("/leaves/request")
