@@ -114,3 +114,15 @@ CREATE TABLE IF NOT EXISTS leave_cancellation_requests (
 );
 CREATE INDEX IF NOT EXISTS idx_cancellation_requests_status ON leave_cancellation_requests(status,created_at);
 CREATE INDEX IF NOT EXISTS idx_cancellation_requests_employee ON leave_cancellation_requests(employee_id,created_at);
+
+
+CREATE TABLE IF NOT EXISTS leave_carry_forward_runs (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ source_year INTEGER NOT NULL,
+ target_year INTEGER NOT NULL,
+ carry_forward_cap INTEGER NOT NULL CHECK(carry_forward_cap >= 0),
+ created_by INTEGER REFERENCES employees(id),
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ UNIQUE(source_year,target_year),
+ CHECK(target_year=source_year+1)
+);
