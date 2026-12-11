@@ -13,3 +13,9 @@ def test_health_endpoint():
     response = app.test_client().get("/health")
     assert response.status_code == 200
     assert response.get_json() == {"status": "ok"}
+
+def test_static_stylesheet_is_served():
+    app = create_app({"TESTING": True})
+    response = app.test_client().get("/static/css/style.css")
+    assert response.status_code == 200
+    assert b"body" in response.data
