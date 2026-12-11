@@ -3,13 +3,18 @@
 {% block content %}
 <section class="content-section"><p class="eyebrow">Team overview</p><h1>Manager dashboard</h1>
 <div class="metric-grid">
-<article class="metric-card"><span>All requests</span><strong>{{ counts.total or 0 }}</strong></article>
+<article class="metric-card"><span>Team requests</span><strong>{{ counts.total or 0 }}</strong></article>
 <article class="metric-card"><span>Awaiting review</span><strong>{{ counts.pending or 0 }}</strong></article>
 <article class="metric-card"><span>Approved</span><strong>{{ counts.approved or 0 }}</strong></article>
-<article class="metric-card"><span>Rejected</span><strong>{{ counts.rejected or 0 }}</strong></article>
+<article class="metric-card"><span>Over 3 days waiting</span><strong>{{ counts.overdue or 0 }}</strong></article>
 </div>
-<div class="section-heading"><h2>Pending requests</h2><a href="{{ url_for('approvals.approval_queue') }}">Open approval queue</a></div>
-<div class="table-wrap"><table><thead><tr><th>Employee</th><th>Leave type</th><th>Dates</th><th>Days</th><th>Reason</th></tr></thead><tbody>
-{% for item in pending %}<tr><td>{{ item.employee_name }}</td><td>{{ item.leave_type }}</td><td>{{ item.start_date }} – {{ item.end_date }}</td><td>{{ item.total_days }}</td><td>{{ item.reason }}</td></tr>{% else %}<tr><td colspan="5">No pending requests.</td></tr>{% endfor %}
+<div class="section-heading"><h2>Approval workload</h2><a href="{{ url_for('approvals.approval_queue') }}">Open approval queue</a></div>
+<p>Oldest pending requests appear first. Requests waiting more than three days are highlighted for follow-up.</p>
+<div class="table-wrap"><table><thead><tr><th>Employee</th><th>Leave type</th><th>Dates</th><th>Days</th><th>Waiting</th><th>Reason</th></tr></thead><tbody>
+{% for item in pending %}<tr><td>{{ item.employee_name }}</td><td>{{ item.leave_type }}</td><td>{{ item.start_date }} – {{ item.end_date }}</td><td>{{ item.total_days }}</td><td>{% if item.waiting_days > 3 %}<span class="status rejected">{{ item.waiting_days }} days</span>{% else %}{{ item.waiting_days }} days{% endif %}</td><td>{{ item.reason }}</td></tr>{% else %}<tr><td colspan="6">No pending requests.</td></tr>{% endfor %}
+</tbody></table></div>
+<div class="section-heading"><h2>Upcoming team absences</h2><span>Next 30 days</span></div>
+<div class="table-wrap"><table><thead><tr><th>Employee</th><th>Leave type</th><th>Dates</th><th>Working days</th></tr></thead><tbody>
+{% for item in upcoming %}<tr><td>{{ item.employee_name }}</td><td>{{ item.leave_type }}</td><td>{{ item.start_date }} – {{ item.end_date }}</td><td>{{ item.total_days }}</td></tr>{% else %}<tr><td colspan="4">No approved team leave in the next 30 days.</td></tr>{% endfor %}
 </tbody></table></div></section>
 {% endblock %}
