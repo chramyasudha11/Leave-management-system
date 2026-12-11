@@ -25,6 +25,7 @@ from app.analytics import analytics_bp
 from app.blackouts import blackouts_bp
 from app.leave_history import history_bp
 from app.withdraw import withdraw_bp
+from app.team_calendar import team_calendar_bp
 
 
 def create_app(test_config=None):
@@ -33,7 +34,7 @@ def create_app(test_config=None):
     if test_config:
         app.config.update(test_config)
     init_db_app(app)
-    for blueprint in (auth_bp, leaves_bp, approvals_bp, dashboard_bp, admin_bp, profile_bp, cancellations_bp, manager_dashboard_bp, notifications_bp, holidays_bp, audit_bp, reports_bp, teams_bp, delegations_bp, calendar_bp, leave_edits_bp, bulk_approvals_bp, leave_policy_status_bp, analytics_bp, blackouts_bp, history_bp, withdraw_bp):
+    for blueprint in (auth_bp, leaves_bp, approvals_bp, dashboard_bp, admin_bp, profile_bp, cancellations_bp, manager_dashboard_bp, notifications_bp, holidays_bp, audit_bp, reports_bp, teams_bp, delegations_bp, calendar_bp, leave_edits_bp, bulk_approvals_bp, leave_policy_status_bp, analytics_bp, blackouts_bp, history_bp, withdraw_bp, team_calendar_bp):
         app.register_blueprint(blueprint)
 
     @app.cli.command("create-admin")
