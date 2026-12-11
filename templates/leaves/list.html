@@ -2,7 +2,7 @@
 {% block title %}My leave | Leave Management{% endblock %}
 {% block content %}
 <section class="content-section"><h1>My leave</h1><p>Submit a request and track its approval status.</p>
-<div class="balance-grid">{% for balance in balances %}<article class="feature-card"><strong>{{ balance.name }}</strong><p>{{ balance.annual_days - balance.used_days }} days available</p><small>{{ balance.used_days }} approved of {{ balance.annual_days }} days</small></article>{% else %}<p>No leave policies are available yet.</p>{% endfor %}</div>
+<div class="balance-grid">{% for balance in balances %}<article class="feature-card"><strong>{{ balance.name }}</strong><p>{{ [balance.annual_days - balance.used_days - balance.pending_days, 0]|max }} days available</p><small>{{ balance.used_days }} approved · {{ balance.pending_days }} pending of {{ balance.annual_days }} days</small></article>{% else %}<p>No leave policies are available yet.</p>{% endfor %}</div>
 <section class="form-card"><h2>Request leave</h2><form method="post" action="{{ url_for('leaves.create_request') }}">
 <label>Leave type<select name="leave_type_id" required>{% for item in leave_types %}<option value="{{ item.id }}">{{ item.name }} ({{ item.annual_days }} days/year)</option>{% endfor %}</select></label>
 <div class="date-row"><label>Start date<input type="date" name="start_date" min="{{ current_date }}" required></label><label>End date<input type="date" name="end_date" min="{{ current_date }}" required></label></div>

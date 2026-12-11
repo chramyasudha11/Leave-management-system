@@ -48,9 +48,10 @@ def list_requests():
     balance_year=date.today().year
     balances = db.execute(
         "SELECT lt.id,lt.name,lt.annual_days+COALESCE((SELECT SUM(a.adjustment_days) FROM leave_balance_adjustments a WHERE a.employee_id=? AND a.leave_type_id=lt.id AND a.balance_year=?),0) AS annual_days,"
-        "COALESCE(SUM(CASE WHEN lr.status='approved' AND substr(lr.start_date,1,4)=? THEN lr.total_days ELSE 0 END),0) AS used_days "
+        "COALESCE(SUM(CASE WHEN lr.status='approved' AND substr(lr.start_date,1,4)=? THEN lr.total_days ELSE 0 END),0) AS used_days, "
+        "COALESCE(SUM(CASE WHEN lr.status='pending' AND substr(lr.start_date,1,4)=? THEN lr.total_days ELSE 0 END),0) AS pending_days "
         "FROM leave_types lt LEFT JOIN leave_requests lr ON lr.leave_type_id=lt.id AND lr.employee_id=? "
-        "GROUP BY lt.id ORDER BY lt.name",(session["employee_id"],balance_year,str(balance_year),session["employee_id"])
+        "GROUP BY lt.id ORDER BY lt.name",(session["employee_id"],balance_year,str(balance_year),str(balance_year),session["employee_id"])
     ).fetchall()
     return render_template("leaves/list.html", requests=requests, leave_types=leave_types, balances=balances, current_date=date.today().isoformat(), page=page, pages=pages, total=total, status_filter=status_filter, year_filter=year_filter)
 
