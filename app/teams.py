@@ -50,3 +50,21 @@ def update_members(team_id):
     db.commit()
     flash("Team membership updated.","success")
     return redirect(url_for("teams.manage_teams"))
+
+
+@teams_bp.post("/<int:team_id>/manager")
+@role_required("admin")
+def reassign_manager(team_id):
+    db=get_db()
+    manager_id=request.form.get("manager_id",type=int)
+    team=db.execute("SELECT id FROM teams WHERE id=?",(team_id,)).fetchone()
+    manager=db.execute("SELECT id FROM employees WHERE id=? AND role IN ('manager','admin') AND is_active=1",(manager_id,)).fetchone()
+    if not team:
+        flash("Team not found.","error")
+    elif not manager:
+        flash("Choose an active manager or administrator.","error")
+    else:
+        db.execute("UPDATE teams SET manager_id=? WHERE id=?",(manager_id,team_id))
+        db.commit()
+        flash("Team manager reassigned.","success")
+    return redirect(url_for("teams.manage_teams"))
