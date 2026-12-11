@@ -12,6 +12,10 @@ def setup_client(tmp_path):
         db.commit()
     client = app.test_client()
     client.post("/register", data={"full_name": "Employee One", "email": "one@example.com", "password": "password123"})
+    with app.app_context():
+        db = get_db()
+        db.execute("INSERT INTO leave_policy_acknowledgements(employee_id,leave_type_id,policy_version) VALUES(1,1,1)")
+        db.commit()
     return app, client
 
 
