@@ -63,6 +63,12 @@ def create_request():
     if leave_type is None:
         flash("Select an active leave type.", "error")
         return redirect(url_for("leaves.list_requests"))
+    limits = db.execute("SELECT min_days,max_days FROM leave_type_limits WHERE leave_type_id=?", (leave_type_id,)).fetchone()
+    minimum = limits["min_days"] if limits else 1
+    maximum = limits["max_days"] if limits else 365
+    if days < minimum or days > maximum:
+        flash("This leave type requires between " + str(minimum) + " and " + str(maximum) + " working days per request.", "error")
+        return redirect(url_for("leaves.list_requests"))
     blackout = db.execute("SELECT name FROM leave_blackout_periods WHERE NOT(end_date < ? OR start_date > ?) LIMIT 1", (start.isoformat(), end.isoformat())).fetchone()
     if blackout:
         flash("The selected dates overlap a leave blackout period: " + blackout["name"], "error")
@@ -103,7 +109,14 @@ def manage_leave_types():
             flash("Enter a name and a non-negative annual allowance.", "error")
         else:
             try:
-                db.execute("INSERT INTO leave_types(name,annual_days,description) VALUES(?,?,?)", (name, annual_days, description))
+                cursor = db.execute("INSERT INTO leave_types(name,annual_days,description) VALUES(?,?,?)", (name, annual_days, description))
+                min_days = request.form.get("min_days", 1, type=int)
+                max_days = request.form.get("max_days", 365, type=int)
+                if min_days < 1 or max_days < min_days:
+                    db.rollback()
+                    flash("Enter valid minimum and maximum request durations.", "error")
+                    return redirect(url_for("leaves.manage_leave_types"))
+                db.execute("INSERT INTO leave_type_limits(leave_type_id,min_days,max_days) VALUES(?,?,?)", (cursor.lastrowid,min_days,max_days))
                 db.commit()
                 flash("Leave type created.", "success")
             except Exception as error:
