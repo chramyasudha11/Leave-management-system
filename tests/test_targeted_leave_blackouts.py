@@ -20,6 +20,7 @@ def setup_targeted_blackout_app(tmp_path):
         db.execute("INSERT INTO leave_types(name,annual_days) VALUES('Sick',20)")
         db.execute("INSERT INTO teams(name,manager_id) VALUES('Operations',3)")
         db.execute("INSERT INTO team_members(team_id,employee_id) VALUES(1,1)")
+        db.executemany("INSERT INTO leave_policy_acknowledgements(employee_id,leave_type_id,policy_version) VALUES(?,?,1)", [(1,1),(1,2),(2,1),(2,2)])
         start = (date.today() + timedelta(days=14)).isoformat()
         end = (date.today() + timedelta(days=16)).isoformat()
         db.execute(
