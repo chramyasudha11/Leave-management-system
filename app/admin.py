@@ -80,8 +80,13 @@ def export_employees():
     output=io.StringIO()
     writer=csv.writer(output)
     writer.writerow(["Employee ID","Full name","Email","Role","Status","Created at"])
+    def safe_csv_cell(value):
+        text = str(value if value is not None else "")
+        if text.lstrip(" \\t\\r\\n").startswith(("=", "+", "-", "@")):
+            return "'" + text
+        return text
     for row in rows:
-        writer.writerow([row["id"],row["full_name"],row["email"],row["role"],"Active" if row["is_active"] else "Inactive",row["created_at"]])
+        writer.writerow([row["id"],safe_csv_cell(row["full_name"]),safe_csv_cell(row["email"]),safe_csv_cell(row["role"]),"Active" if row["is_active"] else "Inactive",row["created_at"]])
     response=make_response(output.getvalue())
     response.headers["Content-Type"]="text/csv; charset=utf-8"
     response.headers["Content-Disposition"]="attachment; filename=employee-directory.csv"
