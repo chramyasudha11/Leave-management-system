@@ -20,19 +20,31 @@ def can_review_employee(db, employee_id):
 @login_required
 def approval_queue():
     db=get_db()
-    if session.get("role")=="admin":
-        rows=db.execute("SELECT lr.*,e.full_name AS employee_name,e.email,lt.name AS leave_type FROM leave_requests lr JOIN employees e ON e.id=lr.employee_id JOIN leave_types lt ON lt.id=lr.leave_type_id WHERE lr.status='pending' ORDER BY lr.created_at ASC").fetchall()
-    else:
+    search=request.args.get("q","").strip()
+    leave_type=request.args.get("leave_type","").strip()
+    clauses=["lr.status='pending'"]
+    params=[]
+    if search:
+        clauses.append("(e.full_name LIKE ? OR e.email LIKE ?)")
+        params.extend(["%"+search+"%","%"+search+"%"])
+    if leave_type.isdigit():
+        clauses.append("lr.leave_type_id=?")
+        params.append(int(leave_type))
+    if session.get("role")!="admin":
         active=db.execute("SELECT 1 FROM teams WHERE manager_id=? UNION SELECT 1 FROM approval_delegations WHERE delegate_id=? AND date('now') BETWEEN starts_on AND ends_on LIMIT 1",(session["employee_id"],session["employee_id"])).fetchone()
         if not active:
             flash("You do not have an active team approval assignment.","error")
             return redirect(url_for("dashboard.employee_dashboard"))
-        rows=db.execute(
-            "SELECT lr.*,e.full_name AS employee_name,e.email,lt.name AS leave_type FROM leave_requests lr JOIN employees e ON e.id=lr.employee_id JOIN leave_types lt ON lt.id=lr.leave_type_id "
-            "WHERE lr.status='pending' AND lr.employee_id IN (SELECT tm.employee_id FROM team_members tm JOIN teams t ON t.id=tm.team_id WHERE t.manager_id=? OR t.manager_id IN (SELECT manager_id FROM approval_delegations WHERE delegate_id=? AND date('now') BETWEEN starts_on AND ends_on)) ORDER BY lr.created_at ASC",
-            (session["employee_id"],session["employee_id"])
-        ).fetchall()
-    return render_template("approvals/queue.html",requests=rows)
+        clauses.append("lr.employee_id IN (SELECT tm.employee_id FROM team_members tm JOIN teams t ON t.id=tm.team_id WHERE t.manager_id=? OR t.manager_id IN (SELECT manager_id FROM approval_delegations WHERE delegate_id=? AND date('now') BETWEEN starts_on AND ends_on))")
+        params.extend([session["employee_id"],session["employee_id"]])
+    where=" WHERE "+" AND ".join(clauses)
+    total=db.execute("SELECT COUNT(*) FROM leave_requests lr JOIN employees e ON e.id=lr.employee_id"+where,params).fetchone()[0]
+    per_page=20
+    pages=max(1,(total+per_page-1)//per_page)
+    page=max(1,min(request.args.get("page",1,type=int),pages))
+    rows=db.execute("SELECT lr.*,e.full_name AS employee_name,e.email,lt.name AS leave_type FROM leave_requests lr JOIN employees e ON e.id=lr.employee_id JOIN leave_types lt ON lt.id=lr.leave_type_id"+where+" ORDER BY lr.created_at ASC LIMIT ? OFFSET ?",params+[per_page,(page-1)*per_page]).fetchall()
+    leave_types=db.execute("SELECT id,name FROM leave_types ORDER BY name").fetchall()
+    return render_template("approvals/queue.html",requests=rows,leave_types=leave_types,page=page,pages=pages,total=total)
 
 
 @approvals_bp.post("/approvals/<int:request_id>")
