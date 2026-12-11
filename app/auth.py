@@ -92,3 +92,22 @@ def logout():
     session.clear()
     flash("You have been signed out.", "success")
     return redirect(url_for("index"))
+
+
+
+@auth_bp.before_app_request
+def refresh_authenticated_employee():
+    employee_id=session.get("employee_id")
+    if employee_id is None:
+        return None
+    employee=get_db().execute(
+        "SELECT id,full_name,role,is_active FROM employees WHERE id=?",
+        (employee_id,),
+    ).fetchone()
+    if employee is None or not employee["is_active"]:
+        session.clear()
+        flash("Your account is unavailable. Please contact an administrator.","error")
+        return redirect(url_for("auth.login"))
+    session["full_name"]=employee["full_name"]
+    session["role"]=employee["role"]
+    return None
