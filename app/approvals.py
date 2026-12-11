@@ -1,6 +1,6 @@
 from datetime import date
 from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
-from app.auth import role_required
+from app.auth import login_required, role_required
 from app.db import get_db
 
 approvals_bp=Blueprint("approvals",__name__)
