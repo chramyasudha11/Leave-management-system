@@ -140,8 +140,13 @@ def export_notifications():
     output=io.StringIO()
     writer=csv.writer(output)
     writer.writerow(['Title','Message','Read','Created at','Target URL'])
+    def safe_csv_cell(value):
+        text = str(value if value is not None else "")
+        if text.lstrip(" \\t\\r\\n").startswith(("=", "+", "-", "@")):
+            return "'" + text
+        return text
     for row in rows:
-        writer.writerow([row['title'],row['message'],'Yes' if row['is_read'] else 'No',row['created_at'],row['target_url']])
+        writer.writerow([safe_csv_cell(row['title']),safe_csv_cell(row['message']),'Yes' if row['is_read'] else 'No',row['created_at'],safe_csv_cell(row['target_url'])])
     response=make_response(output.getvalue())
     response.headers['Content-Type']='text/csv; charset=utf-8'
     response.headers['Content-Disposition']='attachment; filename=my-notifications.csv'
