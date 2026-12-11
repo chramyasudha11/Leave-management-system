@@ -36,8 +36,13 @@ def export_my_leave_history():
     output=io.StringIO()
     writer=csv.writer(output)
     writer.writerow(["Request ID","Leave type","Start date","End date","Working days","Status","Reason","Reviewer comment","Submitted at","Reviewed at","Reviewed by"])
+    def safe_csv_cell(value):
+        text = str(value if value is not None else "")
+        if text.lstrip(" \\t\\r\\n").startswith(("=", "+", "-", "@")):
+            return "'" + text
+        return text
     for row in rows:
-        writer.writerow([row["id"],row["leave_type"],row["start_date"],row["end_date"],row["total_days"],row["status"],row["reason"],row["manager_comment"],row["created_at"],row["reviewed_at"],row["reviewer_name"]])
+        writer.writerow([row["id"],safe_csv_cell(row["leave_type"]),row["start_date"],row["end_date"],row["total_days"],safe_csv_cell(row["status"]),safe_csv_cell(row["reason"]),safe_csv_cell(row["manager_comment"]),row["created_at"],row["reviewed_at"],safe_csv_cell(row["reviewer_name"])])
     response=make_response(output.getvalue())
     response.headers["Content-Type"]="text/csv; charset=utf-8"
     response.headers["Content-Disposition"]="attachment; filename=my-leave-history.csv"
