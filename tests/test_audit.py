@@ -10,6 +10,7 @@ def test_leave_request_creates_audit_event(tmp_path):
         db.execute("INSERT INTO employees(full_name,email,password_hash) VALUES('Employee','audit@example.com','hash')")
         db.execute("INSERT INTO employees(full_name,email,password_hash,role) VALUES('Admin','admin@example.com','hash','admin')")
         db.execute("INSERT INTO leave_types(name,annual_days) VALUES('Annual',20)")
+        db.execute("INSERT INTO leave_policy_acknowledgements(employee_id,leave_type_id,policy_version) VALUES(1,1,1)")
         db.commit()
     client = app.test_client()
     with client.session_transaction() as session:
