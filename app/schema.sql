@@ -71,3 +71,13 @@ CREATE TABLE IF NOT EXISTS approval_delegations (
  UNIQUE(manager_id,delegate_id,starts_on,ends_on)
 );
 CREATE INDEX IF NOT EXISTS idx_delegations_active ON approval_delegations(delegate_id,starts_on,ends_on);
+
+CREATE TABLE IF NOT EXISTS leave_blackout_periods (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ name TEXT NOT NULL,
+ start_date TEXT NOT NULL,
+ end_date TEXT NOT NULL,
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ CHECK(end_date >= start_date)
+);
+CREATE INDEX IF NOT EXISTS idx_blackout_dates ON leave_blackout_periods(start_date,end_date);
