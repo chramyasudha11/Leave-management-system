@@ -125,5 +125,37 @@ def manage_leave_types():
                     flash("That leave type already exists.", "error")
                 else:
                     raise
-    leave_types = db.execute("SELECT * FROM leave_types ORDER BY name").fetchall()
+    leave_types = db.execute("SELECT lt.*,COALESCE(lim.min_days,1) AS min_days,COALESCE(lim.max_days,365) AS max_days FROM leave_types lt LEFT JOIN leave_type_limits lim ON lim.leave_type_id=lt.id ORDER BY lt.name").fetchall()
     return render_template("leaves/types.html", leave_types=leave_types)
+
+
+
+@leaves_bp.post("/leave-types/<int:type_id>/edit")
+@role_required("admin")
+def edit_leave_type(type_id):
+    db=get_db()
+    name=request.form.get("name","").strip()
+    description=request.form.get("description","").strip()
+    annual_days=request.form.get("annual_days",type=int)
+    min_days=request.form.get("min_days",type=int)
+    max_days=request.form.get("max_days",type=int)
+    existing=db.execute("SELECT id FROM leave_types WHERE id=?",(type_id,)).fetchone()
+    if not existing:
+        flash("Leave type not found.","error")
+    elif not name or annual_days is None or annual_days<0 or min_days is None or max_days is None or min_days<1 or max_days<min_days:
+        flash("Enter a name, non-negative annual allowance and valid duration limits.","error")
+    else:
+        try:
+            db.execute("UPDATE leave_types SET name=?,description=?,annual_days=? WHERE id=?",(name,description,annual_days,type_id))
+            db.execute("INSERT INTO leave_type_limits(leave_type_id,min_days,max_days) VALUES(?,?,?) ON CONFLICT(leave_type_id) DO UPDATE SET min_days=excluded.min_days,max_days=excluded.max_days",(type_id,min_days,max_days))
+            from app.audit import record_event
+            record_event(db,session["employee_id"],"leave_policy_updated","leave_type",type_id,"Updated "+name+" policy")
+            db.commit()
+            flash("Leave policy updated.","success")
+        except Exception as error:
+            db.rollback()
+            if "UNIQUE" in str(error).upper():
+                flash("Another leave type already uses that name.","error")
+            else:
+                raise
+    return redirect(url_for("leaves.manage_leave_types"))
