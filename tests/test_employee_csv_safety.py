@@ -10,7 +10,7 @@ def test_employee_directory_csv_escapes_formula_like_names_and_emails(tmp_path):
         db.execute("INSERT INTO employees(full_name,email,password_hash,role) VALUES('Admin','admin@example.com','hash','admin')")
         db.execute(
             "INSERT INTO employees(full_name,email,password_hash) VALUES(?,?,?)",
-            ("=HYPERLINK('https://bad.example')", "+SUM(1,1)",),
+            ("=HYPERLINK('https://bad.example')", "+SUM(1,1)", "hash"),
         )
         db.commit()
     client = app.test_client()
