@@ -43,15 +43,15 @@ def test_password_change_rejects_mismatched_confirmation(tmp_path):
 
 def test_password_change_rejects_weak_password(tmp_path):
     app, client = profile_client(tmp_path)
-    client.post("/profile/password", data={"current_password": "oldpassword", "new_password": "weakpassword", "confirm_password": "weakpassword"})
+    client.post("/profile/password", data={"current_password": "Oldpassword1", "new_password": "weakpassword", "confirm_password": "weakpassword"})
     with app.app_context():
         hashed = get_db().execute("SELECT password_hash FROM employees").fetchone()[0]
-        assert check_password_hash(hashed, "oldpassword")
+        assert check_password_hash(hashed, "Oldpassword1")
 
 
 def test_password_change_rejects_reusing_current_password(tmp_path):
     app, client = profile_client(tmp_path)
-    client.post("/profile/password", data={"current_password": "oldpassword", "new_password": "Oldpassword1", "confirm_password": "Oldpassword1"})
+    client.post("/profile/password", data={"current_password": "Oldpassword1", "new_password": "Oldpassword1", "confirm_password": "Oldpassword1"})
     with app.app_context():
         hashed = get_db().execute("SELECT password_hash FROM employees").fetchone()[0]
-        assert check_password_hash(hashed, "oldpassword")
+        assert check_password_hash(hashed, "Oldpassword1")
