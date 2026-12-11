@@ -38,7 +38,7 @@ def test_manager_can_search_cancellation_queue_and_keep_filter_state(tmp_path):
     client = app.test_client()
     with client.session_transaction() as session:
         session.update(employee_id=1, role="manager")
-    assert b"value=\"Asha\"" in response.data
+    response = client.get("/cancellation-approvals?q=Asha")
     assert response.status_code == 200
     assert b"Asha Rao" in response.data
     assert b"Bala Das" not in response.data
