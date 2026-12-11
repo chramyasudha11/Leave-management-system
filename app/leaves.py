@@ -23,6 +23,10 @@ def list_requests():
     db = get_db()
     status_filter = request.args.get("status", "").strip().lower()
     year_filter = request.args.get("year", "").strip()
+    sort = request.args.get("sort", "newest").strip()
+    order_by = {"newest": "lr.created_at DESC, lr.id DESC", "oldest": "lr.created_at ASC, lr.id ASC", "soonest": "lr.start_date ASC, lr.id ASC", "latest": "lr.start_date DESC, lr.id DESC"}.get(sort, "lr.created_at DESC, lr.id DESC")
+    if sort not in {"newest", "oldest", "soonest", "latest"}:
+        sort = "newest"
     clauses = ["lr.employee_id = ?"]
     params = [session["employee_id"]]
     if status_filter in {"pending", "approved", "rejected", "cancelled"}:
@@ -41,7 +45,7 @@ def list_requests():
     requests = db.execute(
         "SELECT lr.*, lt.name AS leave_type FROM leave_requests lr "
         "JOIN leave_types lt ON lt.id = lr.leave_type_id" + where +
-        " ORDER BY lr.created_at DESC, lr.id DESC LIMIT ? OFFSET ?",
+        " ORDER BY " + order_by + " LIMIT ? OFFSET ?",
         params + [per_page, (page - 1) * per_page],
     ).fetchall()
     leave_types = db.execute("SELECT * FROM leave_types WHERE is_active = 1 ORDER BY name").fetchall()
@@ -53,7 +57,7 @@ def list_requests():
         "FROM leave_types lt LEFT JOIN leave_requests lr ON lr.leave_type_id=lt.id AND lr.employee_id=? "
         "GROUP BY lt.id ORDER BY lt.name",(session["employee_id"],balance_year,str(balance_year),str(balance_year),session["employee_id"])
     ).fetchall()
-    return render_template("leaves/list.html", requests=requests, leave_types=leave_types, balances=balances, current_date=date.today().isoformat(), page=page, pages=pages, total=total, status_filter=status_filter, year_filter=year_filter)
+    return render_template("leaves/list.html", requests=requests, leave_types=leave_types, balances=balances, current_date=date.today().isoformat(), page=page, pages=pages, total=total, status_filter=status_filter, year_filter=year_filter, sort=sort)
 
 
 @leaves_bp.post("/leaves/request")
