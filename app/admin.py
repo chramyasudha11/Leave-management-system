@@ -24,8 +24,13 @@ def employees():
         clauses.append("is_active=?")
         params.append(1 if status=="active" else 0)
     where=(" WHERE "+" AND ".join(clauses)) if clauses else ""
-    rows=db.execute("SELECT id,full_name,email,role,is_active,created_at FROM employees"+where+" ORDER BY full_name",params).fetchall()
-    return render_template("admin/employees.html",employees=rows)
+    total=db.execute("SELECT COUNT(*) FROM employees"+where,params).fetchone()[0]
+    per_page=20
+    page=max(1,request.args.get("page",1,type=int))
+    pages=max(1,(total+per_page-1)//per_page)
+    page=min(page,pages)
+    rows=db.execute("SELECT id,full_name,email,role,is_active,created_at FROM employees"+where+" ORDER BY full_name LIMIT ? OFFSET ?",params+[per_page,(page-1)*per_page]).fetchall()
+    return render_template("admin/employees.html",employees=rows,page=page,pages=pages,total=total)
 
 
 @admin_bp.post("/employees/<int:employee_id>")
