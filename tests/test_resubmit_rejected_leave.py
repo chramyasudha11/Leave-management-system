@@ -13,6 +13,7 @@ def setup_app(tmp_path):
         db.execute("INSERT INTO employees(full_name,email,password_hash) VALUES('Asha','asha@example.com','x')")
         db.execute("INSERT INTO employees(full_name,email,password_hash) VALUES('Bala','bala@example.com','x')")
         db.execute("INSERT INTO leave_types(name,annual_days) VALUES('Annual',20)")
+        db.execute("INSERT INTO leave_policy_acknowledgements(employee_id,leave_type_id,policy_version) VALUES(2,1,1)")
         db.execute(
             "INSERT INTO leave_requests(employee_id,leave_type_id,start_date,end_date,total_days,reason,status) "
             "VALUES(2,1,'2026-01-05','2026-01-06',2,'Original family reason','rejected')"
