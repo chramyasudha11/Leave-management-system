@@ -1,4 +1,4 @@
-from flask import Blueprint, flash, redirect, render_template, session, url_for
+from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 from app.auth import login_required
 from app.db import get_db
 
@@ -12,8 +12,15 @@ def add_notification(db, employee_id, title, message, target_url):
 @notifications_bp.get("/")
 @login_required
 def inbox():
-    rows = get_db().execute("SELECT * FROM notifications WHERE employee_id=? ORDER BY created_at DESC LIMIT 100", (session["employee_id"],)).fetchall()
-    return render_template("notifications/inbox.html", notifications=rows)
+    db=get_db()
+    unread=request.args.get("unread","")=="1"
+    clause=" AND is_read=0" if unread else ""
+    total=db.execute("SELECT COUNT(*) FROM notifications WHERE employee_id=?"+clause,(session["employee_id"],)).fetchone()[0]
+    per_page=25
+    pages=max(1,(total+per_page-1)//per_page)
+    page=max(1,min(request.args.get("page",1,type=int),pages))
+    rows=db.execute("SELECT * FROM notifications WHERE employee_id=?"+clause+" ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?",(session["employee_id"],per_page,(page-1)*per_page)).fetchall()
+    return render_template("notifications/inbox.html",notifications=rows,page=page,pages=pages,total=total,unread=unread)
 
 
 @notifications_bp.post("/read-all")
