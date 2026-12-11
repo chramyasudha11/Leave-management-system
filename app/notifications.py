@@ -101,3 +101,39 @@ def mark_unread(notification_id):
     else:
         flash("Notification was not found.","warning")
     return redirect(url_for("notifications.inbox"))
+
+
+@notifications_bp.get('/export.csv')
+@login_required
+def export_notifications():
+    import csv
+    import io
+    from flask import make_response
+    unread=request.args.get('unread','')=='1'
+    search=request.args.get('q','').strip()[:100]
+    clauses=['employee_id=?']
+    params=[session['employee_id']]
+    if unread:
+        clauses.append('is_read=0')
+    if search:
+        clauses.append('(title LIKE ? OR message LIKE ?)')
+        params.extend(['%'+search+'%','%'+search+'%'])
+    for field,operator in (('start_date','>='),('end_date','<=')):
+        raw=request.args.get(field,'').strip()
+        if raw:
+            try:
+                parsed=date.fromisoformat(raw)
+            except ValueError:
+                continue
+            clauses.append('date(created_at)'+operator+'date(?)')
+            params.append(parsed.isoformat())
+    rows=get_db().execute('SELECT title,message,is_read,created_at,target_url FROM notifications WHERE '+' AND '.join(clauses)+' ORDER BY created_at DESC,id DESC',params).fetchall()
+    output=io.StringIO()
+    writer=csv.writer(output)
+    writer.writerow(['Title','Message','Read','Created at','Target URL'])
+    for row in rows:
+        writer.writerow([row['title'],row['message'],'Yes' if row['is_read'] else 'No',row['created_at'],row['target_url']])
+    response=make_response(output.getvalue())
+    response.headers['Content-Type']='text/csv; charset=utf-8'
+    response.headers['Content-Disposition']='attachment; filename=my-notifications.csv'
+    return response
