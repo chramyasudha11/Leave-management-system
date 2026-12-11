@@ -43,4 +43,4 @@ def test_manager_can_export_only_assigned_team_calendar(tmp_path):
     assert response.status_code==200
     assert b"Team member" in response.data
     assert b"Other member" not in response.data
-    assert b"text/csv" in response.headers["Content-Type"]
+    assert "text/csv" in response.headers["Content-Type"]
