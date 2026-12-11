@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}Approval delegation | Leave Management{% endblock %}
+{% block content %}<section class="content-section"><h1>Delegate approvals</h1><p>Temporarily allow a colleague to review your team's pending requests.</p>
+<section class="form-card"><form method="post"><label>Delegate<select name="delegate_id" required>{% for person in colleagues %}<option value="{{ person.id }}">{{ person.full_name }}</option>{% endfor %}</select></label><div class="date-row"><label>Starts on<input type="date" name="starts_on" required></label><label>Ends on<input type="date" name="ends_on" required></label></div><button class="button" type="submit">Save delegation</button></form></section>
+<div class="table-wrap"><table><thead><tr><th>Delegate</th><th>From</th><th>Until</th></tr></thead><tbody>{% for item in delegations %}<tr><td>{{ item.delegate_name }}</td><td>{{ item.starts_on }}</td><td>{{ item.ends_on }}</td></tr>{% else %}<tr><td colspan="3">No delegations configured.</td></tr>{% endfor %}</tbody></table></div></section>{% endblock %}
