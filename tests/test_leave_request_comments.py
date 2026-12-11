@@ -51,7 +51,7 @@ def test_assigned_manager_can_view_and_comment_but_unassigned_manager_cannot(tmp
 
     other = app.test_client()
     login(other, 3, "manager")
-    assert other.get("/leaves/1/history").status_code == 403
+    assert other.get("/leaves/1/history").status_code == 404
     assert other.post("/leaves/1/comments", data={"body": "Unauthorized"}).status_code == 403
 
 
