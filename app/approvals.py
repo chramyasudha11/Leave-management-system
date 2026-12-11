@@ -66,7 +66,22 @@ def approval_queue():
     per_page=20
     pages=max(1,(total+per_page-1)//per_page)
     page=max(1,min(request.args.get("page",1,type=int),pages))
-    rows=db.execute("SELECT lr.*,e.full_name AS employee_name,e.email,lt.name AS leave_type FROM leave_requests lr JOIN employees e ON e.id=lr.employee_id JOIN leave_types lt ON lt.id=lr.leave_type_id"+where+" ORDER BY "+order_by+" LIMIT ? OFFSET ?",params+[per_page,(page-1)*per_page]).fetchall()
+    rows=db.execute(
+        "SELECT lr.*,e.full_name AS employee_name,e.email,lt.name AS leave_type, "
+        "(SELECT COUNT(DISTINCT other.employee_id) FROM leave_requests other "
+        "JOIN team_members other_member ON other_member.employee_id=other.employee_id "
+        "JOIN team_members requester_member ON requester_member.team_id=other_member.team_id "
+        "WHERE requester_member.employee_id=lr.employee_id AND other.employee_id<>lr.employee_id "
+        "AND other.status='approved' AND NOT(other.end_date<lr.start_date OR other.start_date>lr.end_date)) AS approved_team_overlap, "
+        "(SELECT COUNT(DISTINCT other.employee_id) FROM leave_requests other "
+        "JOIN team_members other_member ON other_member.employee_id=other.employee_id "
+        "JOIN team_members requester_member ON requester_member.team_id=other_member.team_id "
+        "WHERE requester_member.employee_id=lr.employee_id AND other.employee_id<>lr.employee_id "
+        "AND other.status='pending' AND NOT(other.end_date<lr.start_date OR other.start_date>lr.end_date)) AS pending_team_overlap "
+        "FROM leave_requests lr JOIN employees e ON e.id=lr.employee_id "
+        "JOIN leave_types lt ON lt.id=lr.leave_type_id"+where+" ORDER BY "+order_by+" LIMIT ? OFFSET ?",
+        params+[per_page,(page-1)*per_page]
+    ).fetchall()
     leave_types=db.execute("SELECT id,name FROM leave_types ORDER BY name").fetchall()
     return render_template("approvals/queue.html",requests=rows,leave_types=leave_types,page=page,pages=pages,total=total,sort=sort)
 
