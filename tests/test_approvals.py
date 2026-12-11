@@ -13,6 +13,8 @@ def setup_manager_client(tmp_path):
         db.execute("INSERT INTO employees(full_name,email,password_hash) VALUES(?,?,?)", ("Employee One", "employee@example.com", generate_password_hash("password123")))
         db.execute("INSERT INTO leave_types(name,annual_days) VALUES('Annual',20)")
         start = (date.today() + timedelta(days=8)).isoformat()
+        db.execute("INSERT INTO teams(name,manager_id) VALUES('Operations',1)")
+        db.execute("INSERT INTO team_members(team_id,employee_id) VALUES(1,2)")
         db.execute("INSERT INTO leave_requests(employee_id,leave_type_id,start_date,end_date,total_days,reason) VALUES(2,1,?,?,1,'Personal work')", (start,start))
         db.commit()
     client = app.test_client()
