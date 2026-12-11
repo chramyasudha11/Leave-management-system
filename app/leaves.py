@@ -109,6 +109,16 @@ def create_request():
     if blackout:
         flash("The selected dates overlap a leave blackout period: " + blackout["name"], "error")
         return redirect(url_for("leaves.list_requests"))
+    targeted_blackout = db.execute(
+        "SELECT name FROM leave_blackout_rules r WHERE NOT(r.end_date < ? OR r.start_date > ?) "
+        "AND (r.leave_type_id IS NULL OR r.leave_type_id=?) "
+        "AND (r.team_id IS NULL OR EXISTS (SELECT 1 FROM team_members tm WHERE tm.team_id=r.team_id AND tm.employee_id=?)) "
+        "LIMIT 1",
+        (start.isoformat(), end.isoformat(), leave_type_id, session["employee_id"]),
+    ).fetchone()
+    if targeted_blackout:
+        flash("The selected dates are blocked by the policy: " + targeted_blackout["name"], "error")
+        return redirect(url_for("leaves.list_requests"))
     overlap = db.execute(
         "SELECT 1 FROM leave_requests WHERE employee_id=? AND status IN ('pending','approved') AND NOT (end_date < ? OR start_date > ?) LIMIT 1",
         (session["employee_id"], start.isoformat(), end.isoformat()),

@@ -32,6 +32,17 @@ def edit_request(request_id):
         else:
             holidays={date.fromisoformat(r["holiday_date"]) for r in db.execute("SELECT holiday_date FROM holidays").fetchall()}
             days=business_days(start,end,holidays)
+            blackout=db.execute(
+                "SELECT name FROM leave_blackout_periods WHERE NOT(end_date < ? OR start_date > ?) LIMIT 1",
+                (start.isoformat(),end.isoformat())
+            ).fetchone()
+            targeted_blackout=db.execute(
+                "SELECT name FROM leave_blackout_rules r WHERE NOT(r.end_date < ? OR r.start_date > ?) "
+                "AND (r.leave_type_id IS NULL OR r.leave_type_id=?) "
+                "AND (r.team_id IS NULL OR EXISTS (SELECT 1 FROM team_members tm WHERE tm.team_id=r.team_id AND tm.employee_id=?)) "
+                "LIMIT 1",
+                (start.isoformat(),end.isoformat(),leave_type_id,session["employee_id"])
+            ).fetchone()
             policy=db.execute("SELECT annual_days FROM leave_types WHERE id=? AND is_active=1",(leave_type_id,)).fetchone()
             rules=db.execute("SELECT minimum_notice_days,maximum_advance_days FROM leave_type_request_rules WHERE leave_type_id=?",(leave_type_id,)).fetchone()
             minimum_notice=rules["minimum_notice_days"] if rules else 0
@@ -40,8 +51,8 @@ def edit_request(request_id):
             overlap=db.execute("SELECT 1 FROM leave_requests WHERE employee_id=? AND id<>? AND status IN ('pending','approved') AND NOT(end_date<? OR start_date>?)",(session["employee_id"],request_id,start.isoformat(),end.isoformat())).fetchone()
             used=db.execute("SELECT COALESCE(SUM(total_days),0) FROM leave_requests WHERE employee_id=? AND leave_type_id=? AND status='approved'",(session["employee_id"],leave_type_id)).fetchone()[0]
             pending=db.execute("SELECT COALESCE(SUM(total_days),0) FROM leave_requests WHERE employee_id=? AND leave_type_id=? AND status='pending' AND id<>?",(session["employee_id"],leave_type_id,request_id)).fetchone()[0]
-            if days<1 or not policy or outside_notice or overlap or days+used+pending>policy["annual_days"]:
-                flash("The updated request conflicts with another leave, violates the policy notice window, or exceeds its allowance.","error")
+            if days<1 or not policy or outside_notice or blackout or targeted_blackout or overlap or days+used+pending>policy["annual_days"]:
+                flash("The updated request conflicts with another leave or blackout, violates the policy notice window, or exceeds its allowance.","error")
             else:
                 cursor=db.execute("UPDATE leave_requests SET leave_type_id=?,start_date=?,end_date=?,total_days=?,reason=? WHERE id=? AND employee_id=? AND status='pending'",(leave_type_id,start.isoformat(),end.isoformat(),days,reason,request_id,session["employee_id"]))
                 if cursor.rowcount:
