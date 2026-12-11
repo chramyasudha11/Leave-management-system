@@ -8,7 +8,7 @@ def test_holiday_csv_escapes_formula_like_names(tmp_path):
         init_db()
         db = get_db()
         db.execute("INSERT INTO employees(full_name,email,password_hash,role) VALUES('Admin','a@example.com','hash','admin')")
-        db.execute("INSERT INTO holidays(holiday_date,name) VALUES('2099-01-01','=HYPERLINK(\'https://bad.example\')')")
+        db.execute("INSERT INTO holidays(holiday_date,name) VALUES(?,?)", ("2099-01-01", "=HYPERLINK('https://bad.example')"))
         db.commit()
     client = app.test_client()
     with client.session_transaction() as session:
