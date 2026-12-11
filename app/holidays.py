@@ -109,7 +109,10 @@ def export_holidays():
     where=(" WHERE "+" AND ".join(clauses)) if clauses else ""
     rows=get_db().execute("SELECT holiday_date,name FROM holidays"+where+" ORDER BY holiday_date",params).fetchall()
     for row in rows:
-        writer.writerow([row['holiday_date'],row['name']])
+        name = str(row['name'] or "")
+        if name.lstrip(" \\t\\r\\n").startswith(("=", "+", "-", "@")):
+            name = "'" + name
+        writer.writerow([row['holiday_date'],name])
     response=make_response(output.getvalue())
     response.headers['Content-Type']='text/csv; charset=utf-8'
     response.headers['Content-Disposition']='attachment; filename=company-holidays.csv'
