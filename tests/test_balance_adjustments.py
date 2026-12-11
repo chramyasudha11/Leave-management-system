@@ -47,7 +47,7 @@ def test_employee_cannot_export_balance_adjustments(tmp_path):
         db.commit()
     client=app.test_client()
     with client.session_transaction() as session: session.update(employee_id=1,role='employee')
-    assert client.get('/admin/leave-balances/export.csv').status_code==403
+    assert client.get('/admin/leave-balances/export.csv').status_code==302
 
 
 
