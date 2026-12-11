@@ -1,4 +1,6 @@
-from flask import Blueprint, flash, redirect, render_template, request, session, url_for
+import csv
+import io
+from flask import Blueprint, flash, make_response, redirect, render_template, request, session, url_for
 from app.auth import role_required
 from app.db import get_db
 
@@ -53,3 +55,34 @@ def update_employee(employee_id):
         db.commit()
         flash("Employee account updated.", "success")
     return redirect(url_for("admin.employees"))
+
+
+
+@admin_bp.get("/employees.csv")
+@role_required("admin")
+def export_employees():
+    query=request.args.get("q","").strip()
+    role=request.args.get("role","").strip()
+    status=request.args.get("status","").strip()
+    clauses=[]
+    params=[]
+    if query:
+        clauses.append("(full_name LIKE ? OR email LIKE ?)")
+        params.extend(["%"+query+"%","%"+query+"%"])
+    if role in ("admin","manager","employee"):
+        clauses.append("role=?")
+        params.append(role)
+    if status in ("active","inactive"):
+        clauses.append("is_active=?")
+        params.append(1 if status=="active" else 0)
+    where=(" WHERE "+" AND ".join(clauses)) if clauses else ""
+    rows=get_db().execute("SELECT id,full_name,email,role,is_active,created_at FROM employees"+where+" ORDER BY full_name",params).fetchall()
+    output=io.StringIO()
+    writer=csv.writer(output)
+    writer.writerow(["Employee ID","Full name","Email","Role","Status","Created at"])
+    for row in rows:
+        writer.writerow([row["id"],row["full_name"],row["email"],row["role"],"Active" if row["is_active"] else "Inactive",row["created_at"]])
+    response=make_response(output.getvalue())
+    response.headers["Content-Type"]="text/csv; charset=utf-8"
+    response.headers["Content-Disposition"]="attachment; filename=employee-directory.csv"
+    return response
